@@ -40,7 +40,7 @@ const LS = {
 const GLA = 'https://generativelanguage.googleapis.com';
 // Newest first. 'gemini-flash-latest' is Google's rolling alias, so the app
 // keeps working when individual model versions are retired.
-const MODEL_CHAIN = ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+const MODEL_CHAIN = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.6-flash'];
 const INTERACTIONS_PATHS = ['/v1beta/interactions', '/v1beta2/interactions'];
 const FX_SOURCES = [ // tried in order until one answers
   { url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR', pick: j => j && j.rates && j.rates.INR },
