@@ -11,9 +11,9 @@ Point your camera at a collectible, an artwork or any product. Valuater names it
 | | What you can do | Needs |
 |---|---|---|
 | **Sample scan** | Open a complete saved result: identity, value, range, trend, similar items | Nothing |
-| **Scan** | Use the camera or upload a photo, then identify it | A free Gemini key |
+| **Scan** | Use the camera or upload a photo, then identify it | Nothing |
 | **Barcode check** | A barcode in the photo is read on your device and checked against open product databases | Nothing extra |
-| **AI chat** | Describe an item or attach a photo and ask about it | A free Gemini key |
+| **AI chat** | Describe an item or attach a photo and ask about it | Nothing |
 | **My Assets** | Save scans, group them into portfolios, set your own valuation, see the total | Nothing |
 | **Currency and language** | Rupees or dollars, English or Hindi | Nothing |
 
@@ -21,9 +21,9 @@ The sample is a real saved result, not mock data: a photo of *The Starry Night* 
 
 ## Scan your own items
 
-1. Get a free key at [aistudio.google.com](https://aistudio.google.com/app/apikey). It takes about a minute.
-2. In Valuater, open **Settings**, paste it under **Recognition engine** and save.
-3. Open **Scan**, point, capture, and press **Identify product**.
+Open **Scan**, point, capture, and press **Identify product**. There is no key to set up: the site uses a small hosted function that holds one.
+
+That shared key has a daily free quota. If scans stop working late in the day, add your own free key from [aistudio.google.com](https://aistudio.google.com/app/apikey) under **Settings**, **Recognition engine**.
 
 ## Design decisions
 
@@ -32,11 +32,11 @@ The sample is a real saved result, not mock data: a photo of *The Starry Night* 
 - **Say that it is an estimate.** Values come from an AI model, not from sales records. The app labels them as estimates and lets you replace any value with your own.
 - **Verify what can be verified.** A barcode is read on the device and matched against open product databases, and the match is shown as verified. Everything else is marked as the model's best reading, with a confidence figure.
 - **Fast answer first, detail after.** Identity and value arrive first. The price trend and similar items load after the result is already on screen.
-- **Your collection stays with you.** Scans, portfolios and your key live in your browser. There is no server and no account behind this site.
+- **Your collection stays with you.** Scans and portfolios live in your browser. There is no account, and the only server is a function that passes a scan to Gemini without storing it.
 
 ## What leaves your browser
 
-- **The photo you scan and your questions** go to Google's Gemini API, using your own key.
+- **The photo you scan and your questions** go to Google's Gemini API, through a function on Vercel that adds the key and stores nothing.
 - **A barcode number**, when one is found, goes to open product databases.
 - **Names of similar items** go to Wikipedia to fetch a picture.
 - **Nothing else.** History, portfolios, settings and the key are stored only in your browser. The exchange rate and the Inter Tight font are fetched without any of your data.
@@ -44,7 +44,7 @@ The sample is a real saved result, not mock data: a photo of *The Starry Night* 
 ## Known limits
 
 - Values are AI estimates, not appraisals. Do not buy, sell or insure on them alone.
-- A scan needs your own Gemini key on this site. The sample scan works without one.
+- Scans share one free Gemini quota. When it runs out for the day, scans fail until it resets or you add your own key.
 - Checked in Chrome. Safari and Firefox are not yet tested.
 - The camera needs a secure (https) page and your permission. Uploading a photo always works.
 
@@ -56,7 +56,7 @@ There is no build step. Serve the `public` folder:
 npx serve public
 ```
 
-**With a shared key, so visitors need none.** `netlify/functions/gemini.js` forwards requests to Gemini and keeps the key on the server. Deploy this repo to Netlify, set `GEMINI_API_KEY` in the site's environment, and the app uses the function on that site. To let another site use it, such as a GitHub Pages copy, add that site to `ALLOWED_ORIGINS` and set `PROXY_URL` in `public/app.js`.
+**With a shared key, so visitors need none.** `api/gemini.js` (Vercel) and `netlify/functions/gemini.js` (Netlify) forward requests to Gemini and keep the key on the server. Deploy this repo to either, set `GEMINI_API_KEY` in the environment, add the site that hosts the app to `ALLOWED_ORIGINS`, and set `PROXY_URL` in `public/app.js`. The live site uses the Vercel one.
 
 ## Licence
 
