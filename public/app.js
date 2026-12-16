@@ -21,7 +21,7 @@ const CONFIG = {
   // Optional: full URL of a deployed proxy (see netlify/functions/gemini.js) for
   // hosts without one of their own, such as GitHub Pages. Leave empty to use each
   // visitor's own key there.
-  PROXY_URL: '',
+  PROXY_URL: 'https://valuater.vercel.app/api/gemini',
 };
 const PROXY_PATH = '/.netlify/functions/gemini';
 /* Hosts that run the serverless proxy and are registered for Google Sign-In.
@@ -490,7 +490,7 @@ function updateWelcome() {
   const slot = t(h < 5 ? 'greet_late' : h < 12 ? 'greet_morning' : h < 17 ? 'greet_afternoon' : 'greet_evening');
   if (isGuest()) {
     $('welcomeTitle').textContent = `${slot}, ${t('guest_name')}`;
-    $('welcomeSub').textContent = t(HOSTED ? 'guest_sub' : effApiKey() ? 'welcome_sub' : 'static_sub');
+    $('welcomeSub').textContent = t(HOSTED ? 'guest_sub' : (effApiKey() || PROXY_URL) ? 'welcome_sub' : 'static_sub');
   } else {
     const first = (user.given || (user.name || '').split(/\s+/)[0] || '').replace(/^./, c => c.toUpperCase());
     $('welcomeTitle').textContent = first ? `${slot}, ${first}` : slot;
