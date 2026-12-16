@@ -1,0 +1,2043 @@
+/* Valuater — app logic */
+'use strict';
+
+/* ---------- site configuration (set once by the site owner) ----------
+   GOOGLE_CLIENT_ID: bake your OAuth Client ID here so every visitor gets the
+   real Google Sign-In button with no setup screen. Client IDs are public by
+   design, safe to ship in frontend code.
+   GEMINI_API_KEY: leave empty. If set, ALL visitors share this key and it is
+   visible to anyone reading the page source. Recommended: each signed-in user
+   pastes their own free key in Settings. */
+const CONFIG = {
+  GOOGLE_CLIENT_ID: '197619015271-q99g9t2sq273qbop8qf8d6tn44n5dfrs.apps.googleusercontent.com',
+  GEMINI_API_KEY: '',
+  // Interim fallback key, base64-encoded to keep it out of plain view-source.
+  // NOTE: this is obfuscation, not security. The real protection is USE_PROXY:
+  // when the /.netlify/functions/gemini proxy is deployed (CLI deploy with the
+  // GEMINI_API_KEY env var), the client never touches a key and this constant
+  // should be cleared.
+  GEMINI_API_KEY_OBF: '',
+  USE_PROXY: true,
+  // Optional: full URL of a deployed proxy (see netlify/functions/gemini.js) for
+  // hosts without one of their own, such as GitHub Pages. Leave empty to use each
+  // visitor's own key there.
+  PROXY_URL: '',
+};
+const PROXY_PATH = '/.netlify/functions/gemini';
+/* Hosts that run the serverless proxy and are registered for Google Sign-In.
+   Anywhere else (GitHub Pages, a local file server) the app stands alone:
+   no sign-in, and scans use the visitor's own Gemini key, kept in this browser. */
+const HOSTED = /(^|\.)netlify\.app$|(^|\.)valuater\.app$|(^|\.)vercel\.app$/.test(location.hostname);
+
+/* ---------- constants ---------- */
+const LS = {
+  settings: 'pl_settings',
+  user: 'pl_user',
+  history: 'pl_history',
+  fx: 'pl_fx',
+  chat: 'pl_chat',
+};
+const GLA = 'https://generativelanguage.googleapis.com';
+// Newest first. 'gemini-flash-latest' is Google's rolling alias, so the app
+// keeps working when individual model versions are retired.
+const MODEL_CHAIN = ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+const INTERACTIONS_PATHS = ['/v1beta/interactions', '/v1beta2/interactions'];
+const FX_SOURCES = [ // tried in order until one answers
+  { url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR', pick: j => j && j.rates && j.rates.INR },
+  { url: 'https://open.er-api.com/v6/latest/USD', pick: j => j && j.rates && j.rates.INR },
+];
+const BARCODE_SOURCES = [ // keyless, CORS-enabled product databases
+  code => `https://world.openfoodfacts.org/api/v2/product/${code}.json`,
+  code => `https://world.openproductsfacts.org/api/v2/product/${code}.json`,
+];
+const FX_FALLBACK = 88.4;           // used only if the live rate cannot be fetched
+const FX_TTL = 12 * 60 * 60 * 1000; // 12h cache
+const LS_EXTRA = { portfolios: 'pl_portfolios', series: 'pl_series' };
+
+/* ---------- state ---------- */
+let settings = { currency: 'INR', theme: 'system', apiKey: '', clientId: '', lang: 'en' };
+let user = null;
+let historyItems = [];
+let fx = { rate: FX_FALLBACK, ts: 0, live: false };
+let stream = null;
+let facing = 'environment';
+let hasMultipleCams = false;
+let capturedFull = null;   // dataURL for analysis (1024px)
+let capturedMid = null;    // dataURL stored on the record for re-analysis (640px)
+let capturedThumb = null;  // dataURL for history lists (256px)
+let currentRecord = null;  // record shown in result view
+let trendChart = null;
+let gsiReady = false;
+let analyzing = false;
+let chatMsgs = [];
+let chatAttachFull = null;   // 1024px dataURL for the API
+let chatAttachMid = null;    // 640px dataURL stored on the record
+let chatAttachThumb = null;  // 256px dataURL for display
+let chatBusy = false;
+let portfolios = [{ id: 'default', name: '' }]; // '' renders as the localized default name
+let curPortfolio = 'default';
+let selMode = false;
+let selIds = new Set();
+let pfRange = 0;      // portfolio chart range in days, 0 = all
+let pfChart = null;
+let histFilter = { cat: '', sort: 'new' };
+let pendingBulk = null; // 'move' | 'copy' while the picker is open
+
+const effClientId = () => settings.clientId || CONFIG.GOOGLE_CLIENT_ID;
+const effApiKey = () => {
+  if (settings.apiKey) return settings.apiKey;
+  if (CONFIG.GEMINI_API_KEY) return CONFIG.GEMINI_API_KEY;
+  if (CONFIG.GEMINI_API_KEY_OBF) { try { return atob(CONFIG.GEMINI_API_KEY_OBF); } catch { return ''; } }
+  return '';
+};
+const PROXY_URL = HOSTED ? PROXY_PATH : CONFIG.PROXY_URL;
+let proxyDead = !PROXY_URL; // true where no serverless proxy exists, or once it is known to be absent
+const isGuest = () => !!(user && user.guest);
+const isSetupMode = () => location.search.includes('setup');
+
+/* ---------- i18n ---------- */
+const I18N = {
+  en: {
+    need_key: 'Add a free Gemini key to scan your own items',
+    static_sub: 'Open the sample scan, or add a free Gemini key to scan your own items.',
+    static_account: 'No account. Everything stays in this browser.',
+    sample_card: 'Sample scan', sample_card_sub: 'See a full result. No key needed.',
+    sample_note: 'Sample scan. A saved result for this photo with the note \u201cmuseum-shop poster print, 60 x 90 cm, unframed\u201d. Values are AI estimates, not appraisals.',
+    tab_home: 'Home', tab_history: 'History', tab_assets: 'My Assets', tab_settings: 'Settings',
+    overview: 'Overview', portfolio_value: 'Portfolio value', saved_assets: 'Saved assets', total_scans: 'Total scans',
+    scan_card: 'Scan', scan_card_sub: 'Identify with your camera', chat_card: 'AI Chat', chat_card_sub: 'Describe or attach a photo',
+    scan_title: 'Scan', chat_title: 'Ask Valuater',
+    greet_morning: 'Good morning', greet_afternoon: 'Good afternoon', greet_evening: 'Good evening', greet_late: 'Up late',
+    guest_name: 'explorer', welcome_sub: 'Point, capture and know what it\u2019s worth.',
+    guest_sub: 'Browse freely. Sign in with Google to unlock AI scan and chat.',
+    vp_idle: 'Point your camera at a product,<br>capture, and get instant details.',
+    turn_on_camera: 'Turn on camera', upload_instead: 'Upload a photo instead', try_again: 'Try again',
+    retake: 'Retake', identify: 'Identify product',
+    scan_tip: 'Works best with one product, centered and well lit.',
+    identifying: 'Identifying product\u2026', bc_verifying: 'Barcode found, verifying\u2026', reading: 'Reading the details\u2026',
+    search_history: 'Search history', search_ph: 'Search scans\u2026',
+    history_empty: 'No scans yet.<br>Identified products will appear here.', no_results: 'No results for',
+    total_portfolio: 'Total portfolio value',
+    assets_empty: 'Nothing saved yet.<br>Scan a product and tap <strong>Save to Assets</strong>,<br>or ask the chat about one.',
+    item_one: 'item', item_many: 'items', assets_note: 'AI estimates and your own valuations',
+    assets_hint: 'Save scans or chat finds here to build your portfolio.',
+    chat_welcome: 'Hi! Describe a product, paste details, or attach a photo, and I will identify it and estimate its value. You can also ask follow-up questions about prices and trends.',
+    chat_ph: 'e.g. Vintage HMT Janata watch, steel dial\u2026',
+    preferences: 'Preferences', currency: 'Currency', appearance: 'Appearance', appearance_sub: 'Theme for the app',
+    theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
+    data_section: 'Data', export_history: 'Export history (JSON)', clear_history: 'Clear history',
+    sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
+    about_note: 'Valuater v2.6 \u00b7 Values and trends are AI estimates, not financial advice. History, keys and preferences stay in this browser only.',
+    result: 'Result', saved: 'Saved', save_to_assets: 'Save to Assets', in_assets: 'In Assets',
+    market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
+    by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
+    typical_range: 'Typical range', ai_estimate: 'AI estimate',
+    about_product: 'About this product', could_also_be: 'Could also be', details: 'Details',
+    model_number: 'Model number', barcode: 'Barcode', condition_photo: 'Condition (from photo)',
+    photos_corrections: 'Photos & corrections',
+    photos_hint: 'Add up to 4 more angles of the same item; extra photos make re-analysis sharper.',
+    feedback_label: 'Something wrong or missing? Tell the AI',
+    feedback_ph: "e.g. It's the 256 GB variant from 2022, boxed",
+    reanalyse: 'Re-analyse with AI', reanalysing: 'Re-analysing\u2026', last_reanalysed: 'Last re-analysed',
+    notes_fields: 'Your notes & fields', notes: 'Notes', notes_ph: 'Condition, where you saw it, asking price\u2026',
+    add_field: 'Add a field',
+    own_value_hint: 'Amount in {cur}. Shown in My Assets and lists. Clear it to revert to the AI estimate.',
+    similar: 'Similar products', ai_estimates: 'AI estimates',
+    launch_price: 'Launch price', released: 'Released', demand: 'Demand', rarity: 'Rarity',
+    from: 'From', match_conf: '% match confidence', identity_via: 'identity via', identified_on: 'Identified on',
+    footer_note: 'Values are AI estimates and can differ from actual market prices.',
+    verified_chip: '\u2713 Barcode verified', delta_sfx: '\u00b7 5 yr',
+    toast_saved_asset: 'Saved to My Assets', toast_removed_asset: 'Removed from My Assets',
+    toast_removed: 'Removed from history', toast_cleared: 'History cleared',
+    toast_photo_added: 'Photo added', toast_photos_added: 'photos added',
+    toast_updated: 'Result updated from your feedback', toast_signed_out: 'Signed out',
+    toast_guest: 'Browsing as guest. Sign in for AI scan and chat.',
+    ai_not_configured: 'AI recognition is not set up on this site yet. Please contact the site owner.',
+    err_busy: 'The AI service is busy right now. Please try again in a moment.',
+    loading_extras: 'Loading price history and similar products…',
+    sign_in_ai: 'Sign in with Google to use AI features',
+    confirm_clear: 'Delete all scan history? Items saved to My Assets are kept.',
+    continue_google: 'Continue with Google',
+    gsi_hint: 'Sign in with your Google account to continue.',
+    skip_for_now: 'Skip for now',
+    skip_hint: 'Skipping lets you browse everything; AI scan and chat need sign-in.',
+    select: 'Select', cancel: 'Cancel', move: 'Move', copy: 'Copy', remove: 'Remove', selected: 'selected',
+    choose_portfolio: 'Choose portfolio', new_portfolio: 'New portfolio\u2026', new_portfolio_short: 'New',
+    default_portfolio: 'My Collection',
+    no_other_portfolios: 'No other portfolios yet. Create one below.',
+    portfolio_name_prompt: 'Portfolio name:',
+    moved_toast: 'moved', copied_toast: 'copied', removed_bulk: 'removed from assets',
+    portfolio_over_time: 'Portfolio over time', range_all: 'All',
+    pf_note: 'Value is snapshotted daily as your collection changes. Check back tomorrow to see the line move.',
+    sort_newest: 'Newest', sort_value_high: 'Highest value', sort_value_low: 'Lowest value', sort_name: 'Name A-Z',
+    export_csv: 'Export collection (CSV)', filter_all: 'All',
+    sfx_1y: '\u00b7 1 yr', sfx_10y: '\u00b7 10 yr', yours_badge: 'yours',
+    cam_secure: 'Camera needs a secure connection (HTTPS). Open the deployed URL of this app, then try again.',
+    cam_denied: 'Camera permission was denied. Allow camera access for this site in your browser settings, then retry.',
+    cam_none: 'No camera was found on this device. You can upload a photo instead.',
+    cam_busy: 'The camera is in use by another app. Close it and retry.',
+  },
+  hi: {
+    tab_home: '\u0939\u094b\u092e', tab_history: '\u0907\u0924\u093f\u0939\u093e\u0938', tab_assets: '\u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f', tab_settings: '\u0938\u0947\u091f\u093f\u0902\u0917\u094d\u0938',
+    overview: '\u090f\u0915 \u0928\u095b\u0930 \u092e\u0947\u0902', portfolio_value: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u092e\u0942\u0932\u094d\u092f', saved_assets: '\u0938\u0939\u0947\u091c\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f\u092f\u093e\u0901', total_scans: '\u0915\u0941\u0932 \u0938\u094d\u0915\u0948\u0928',
+    scan_card: '\u0938\u094d\u0915\u0948\u0928 \u0915\u0930\u0947\u0902', scan_card_sub: '\u0915\u0948\u092e\u0930\u0947 \u0938\u0947 \u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0939\u091a\u093e\u0928\u0947\u0902', chat_card: '\u090f\u0906\u0908 \u091a\u0948\u091f', chat_card_sub: '\u0935\u093f\u0935\u0930\u0923 \u0932\u093f\u0916\u0947\u0902 \u092f\u093e \u092b\u094b\u091f\u094b \u091c\u094b\u0921\u093c\u0947\u0902',
+    scan_title: '\u0938\u094d\u0915\u0948\u0928', chat_title: '\u0935\u0948\u0932\u094d\u092f\u0942\u090f\u091f\u0930 \u0938\u0947 \u092a\u0942\u091b\u0947\u0902',
+    greet_morning: '\u0938\u0941\u092a\u094d\u0930\u092d\u093e\u0924', greet_afternoon: '\u0928\u092e\u0938\u094d\u0924\u0947', greet_evening: '\u0936\u0941\u092d \u0938\u0902\u0927\u094d\u092f\u093e', greet_late: '\u0926\u0947\u0930 \u0930\u093e\u0924',
+    guest_name: '\u0905\u0924\u093f\u0925\u093f', welcome_sub: '\u0915\u0948\u092e\u0930\u093e \u0926\u093f\u0916\u093e\u090f\u0901, \u0915\u0948\u092a\u094d\u091a\u0930 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0938\u0939\u0940 \u0915\u0940\u092e\u0924 \u091c\u093e\u0928\u0947\u0902\u0964',
+    guest_sub: '\u092c\u0947\u091d\u093f\u091d\u0915 \u0926\u0947\u0916\u0947\u0902\u0964 \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
+    vp_idle: '\u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0930 \u0915\u0948\u092e\u0930\u093e \u0930\u0916\u0947\u0902,<br>\u0915\u0948\u092a\u094d\u091a\u0930 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0924\u0941\u0930\u0902\u0924 \u0935\u093f\u0935\u0930\u0923 \u092a\u093e\u090f\u0901\u0964',
+    turn_on_camera: '\u0915\u0948\u092e\u0930\u093e \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', upload_instead: '\u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902', try_again: '\u092b\u093f\u0930 \u0938\u0947 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902',
+    retake: '\u0926\u094b\u092c\u093e\u0930\u093e \u0932\u0947\u0902', identify: '\u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0939\u091a\u093e\u0928\u0947\u0902',
+    scan_tip: '\u090f\u0915 \u0909\u0924\u094d\u092a\u093e\u0926, \u092c\u0940\u091a \u092e\u0947\u0902 \u0914\u0930 \u0905\u091a\u094d\u091b\u0940 \u0930\u094b\u0936\u0928\u0940 \u092e\u0947\u0902 \u0938\u092c\u0938\u0947 \u0905\u091a\u094d\u091b\u0947 \u0928\u0924\u0940\u091c\u0947 \u092e\u093f\u0932\u0924\u0947 \u0939\u0948\u0902\u0964',
+    identifying: '\u0909\u0924\u094d\u092a\u093e\u0926 \u0915\u0940 \u092a\u0939\u091a\u093e\u0928 \u0939\u094b \u0930\u0939\u0940 \u0939\u0948\u2026', bc_verifying: '\u092c\u093e\u0930\u0915\u094b\u0921 \u092e\u093f\u0932\u093e, \u0938\u0924\u094d\u092f\u093e\u092a\u0928 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', reading: '\u0935\u093f\u0935\u0930\u0923 \u092a\u095d\u0947 \u091c\u093e \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
+    search_history: '\u0916\u094b\u091c \u0907\u0924\u093f\u0939\u093e\u0938', search_ph: '\u0938\u094d\u0915\u0948\u0928 \u0916\u094b\u091c\u0947\u0902\u2026',
+    history_empty: '\u0905\u092d\u0940 \u0915\u094b\u0908 \u0938\u094d\u0915\u0948\u0928 \u0928\u0939\u0940\u0902\u0964<br>\u092a\u0939\u091a\u093e\u0928\u0947 \u0917\u090f \u0909\u0924\u094d\u092a\u093e\u0926 \u092f\u0939\u093e\u0901 \u0926\u093f\u0916\u0947\u0902\u0917\u0947\u0964', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
+    total_portfolio: '\u0915\u0941\u0932 \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u092e\u0942\u0932\u094d\u092f',
+    assets_empty: '\u0905\u092d\u0940 \u0915\u0941\u091b \u0938\u0939\u0947\u091c\u093e \u0928\u0939\u0940\u0902 \u0917\u092f\u093e\u0964<br>\u0915\u094b\u0908 \u0909\u0924\u094d\u092a\u093e\u0926 \u0938\u094d\u0915\u0948\u0928 \u0915\u0930\u0947\u0902 \u0914\u0930 <strong>\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902</strong> \u0926\u092c\u093e\u090f\u0901\u0964',
+    item_one: '\u0935\u0938\u094d\u0924\u0941', item_many: '\u0935\u0938\u094d\u0924\u0941\u090f\u0901', assets_note: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0914\u0930 \u0906\u092a\u0915\u0947 \u0905\u092a\u0928\u0947 \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928',
+    assets_hint: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u092c\u0928\u093e\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0938\u094d\u0915\u0948\u0928 \u092f\u093e \u091a\u0948\u091f \u092a\u0930\u093f\u0923\u093e\u092e \u092f\u0939\u093e\u0901 \u0938\u0939\u0947\u091c\u0947\u0902\u0964',
+    chat_welcome: '\u0928\u092e\u0938\u094d\u0924\u0947! \u0915\u093f\u0938\u0940 \u0909\u0924\u094d\u092a\u093e\u0926 \u0915\u093e \u0935\u093f\u0935\u0930\u0923 \u0932\u093f\u0916\u0947\u0902 \u092f\u093e \u092b\u094b\u091f\u094b \u091c\u094b\u0921\u093c\u0947\u0902, \u092e\u0948\u0902 \u0909\u0938\u0947 \u092a\u0939\u091a\u093e\u0928\u0915\u0930 \u0915\u0940\u092e\u0924 \u0915\u093e \u0905\u0928\u0941\u092e\u093e\u0928 \u0926\u0942\u0901\u0917\u093e\u0964 \u0915\u0940\u092e\u0924\u094b\u0902 \u0914\u0930 \u091f\u094d\u0930\u0947\u0902\u0921 \u092a\u0930 \u0938\u0935\u093e\u0932 \u092d\u0940 \u092a\u0942\u091b \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964',
+    chat_ph: '\u091c\u0948\u0938\u0947: \u0935\u093f\u0902\u091f\u0947\u091c HMT \u091c\u0928\u0924\u093e \u0918\u0921\u093c\u0940, \u0938\u094d\u091f\u0940\u0932 \u0921\u093e\u092f\u0932\u2026',
+    preferences: '\u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915\u0924\u093e\u090f\u0901', currency: '\u092e\u0941\u0926\u094d\u0930\u093e', appearance: '\u0926\u093f\u0916\u093e\u0935\u091f', appearance_sub: '\u0910\u092a \u0915\u0940 \u0925\u0940\u092e',
+    theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
+    data_section: '\u0921\u0947\u091f\u093e', export_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0928\u093f\u0930\u094d\u092f\u093e\u0924 \u0915\u0930\u0947\u0902 (JSON)', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
+    sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
+    about_note: 'Valuater v2.6 \u00b7 \u092e\u0942\u0932\u094d\u092f \u0914\u0930 \u091f\u094d\u0930\u0947\u0902\u0921 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0939\u0948\u0902, \u0935\u093f\u0924\u094d\u0924\u0940\u092f \u0938\u0932\u093e\u0939 \u0928\u0939\u0940\u0902\u0964 \u0907\u0924\u093f\u0939\u093e\u0938 \u0914\u0930 \u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915\u0924\u093e\u090f\u0901 \u0915\u0947\u0935\u0932 \u0907\u0938\u0940 \u092c\u094d\u0930\u093e\u0909\u095b\u0930 \u092e\u0947\u0902 \u0930\u0939\u0924\u0940 \u0939\u0948\u0902\u0964',
+    result: '\u092a\u0930\u093f\u0923\u093e\u092e', saved: '\u0938\u0939\u0947\u091c\u093e \u0917\u092f\u093e', save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
+    market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
+    by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
+    typical_range: '\u0938\u093e\u092e\u093e\u0928\u094d\u092f \u0926\u093e\u092f\u0930\u093e', ai_estimate: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
+    about_product: '\u0909\u0924\u094d\u092a\u093e\u0926 \u0915\u0947 \u092c\u093e\u0930\u0947 \u092e\u0947\u0902', could_also_be: '\u092f\u0939 \u092d\u0940 \u0939\u094b \u0938\u0915\u0924\u093e \u0939\u0948', details: '\u0935\u093f\u0935\u0930\u0923',
+    model_number: '\u092e\u0949\u0921\u0932 \u0928\u0902\u092c\u0930', barcode: '\u092c\u093e\u0930\u0915\u094b\u0921', condition_photo: '\u0938\u094d\u0925\u093f\u0924\u093f (\u092b\u094b\u091f\u094b \u0938\u0947)',
+    photos_corrections: '\u092b\u094b\u091f\u094b \u0914\u0930 \u0938\u0941\u0927\u093e\u0930',
+    photos_hint: '\u0909\u0938\u0940 \u0935\u0938\u094d\u0924\u0941 \u0915\u0947 4 \u0914\u0930 \u0915\u094b\u0923 \u091c\u094b\u0921\u093c\u0947\u0902; \u0905\u0924\u093f\u0930\u093f\u0915\u094d\u0924 \u092b\u094b\u091f\u094b \u0938\u0947 \u092a\u0941\u0928\u0930\u094d\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923 \u092c\u0947\u0939\u0924\u0930 \u0939\u094b\u0924\u093e \u0939\u0948\u0964',
+    feedback_label: '\u0915\u0941\u091b \u0917\u0932\u0924 \u092f\u093e \u0905\u0927\u0942\u0930\u093e \u0939\u0948? \u090f\u0906\u0908 \u0915\u094b \u092c\u0924\u093e\u090f\u0901',
+    feedback_ph: '\u091c\u0948\u0938\u0947: \u092f\u0939 2022 \u0915\u093e 256 GB \u0935\u0948\u0930\u093f\u090f\u0902\u091f \u0939\u0948, \u0921\u093f\u092c\u094d\u092c\u0947 \u0938\u0939\u093f\u0924',
+    reanalyse: '\u090f\u0906\u0908 \u0938\u0947 \u0926\u094b\u092c\u093e\u0930\u093e \u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923', reanalysing: '\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', last_reanalysed: '\u092a\u093f\u091b\u0932\u093e \u092a\u0941\u0928\u0930\u094d\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923',
+    notes_fields: '\u0906\u092a\u0915\u0947 \u0928\u094b\u091f\u094d\u0938 \u0914\u0930 \u095e\u0940\u0932\u094d\u0921', notes: '\u0928\u094b\u091f\u094d\u0938', notes_ph: '\u0938\u094d\u0925\u093f\u0924\u093f, \u0915\u0939\u093e\u0901 \u0926\u0947\u0916\u093e, \u092e\u093e\u0901\u0917\u0940 \u0917\u0908 \u0915\u0940\u092e\u0924\u2026',
+    add_field: '\u095e\u0940\u0932\u094d\u0921 \u091c\u094b\u0921\u093c\u0947\u0902',
+    own_value_hint: '\u0930\u093e\u0936\u093f {cur} \u092e\u0947\u0902\u0964 \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0914\u0930 \u0938\u0942\u091a\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u0926\u093f\u0916\u0947\u0917\u0940\u0964 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u092a\u0930 \u0932\u094c\u091f\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0916\u093e\u0932\u0940 \u0915\u0930\u0947\u0902\u0964',
+    similar: '\u092e\u093f\u0932\u0924\u0947-\u091c\u0941\u0932\u0924\u0947 \u0909\u0924\u094d\u092a\u093e\u0926', ai_estimates: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
+    launch_price: '\u0932\u0949\u0928\u094d\u091a \u0915\u0940\u092e\u0924', released: '\u0930\u093f\u0932\u0940\u095b \u0935\u0930\u094d\u0937', demand: '\u092e\u093e\u0902\u0917', rarity: '\u0926\u0941\u0930\u094d\u0932\u092d\u0924\u093e',
+    from: '\u092e\u0942\u0932:', match_conf: '% \u092e\u093f\u0932\u093e\u0928 \u0935\u093f\u0936\u094d\u0935\u093e\u0938', identity_via: '\u092a\u0939\u091a\u093e\u0928 \u0938\u094d\u0930\u094b\u0924:', identified_on: '\u092a\u0939\u091a\u093e\u0928\u093e \u0917\u092f\u093e:',
+    footer_note: '\u092e\u0942\u0932\u094d\u092f \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0939\u0948\u0902 \u0914\u0930 \u0935\u093e\u0938\u094d\u0924\u0935\u093f\u0915 \u092c\u093e\u095b\u093e\u0930 \u0915\u0940\u092e\u0924\u094b\u0902 \u0938\u0947 \u092d\u093f\u0928\u094d\u0928 \u0939\u094b \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964',
+    verified_chip: '\u2713 \u092c\u093e\u0930\u0915\u094b\u0921 \u0938\u0924\u094d\u092f\u093e\u092a\u093f\u0924', delta_sfx: '\u00b7 5 \u0935\u0930\u094d\u0937',
+    toast_saved_asset: '\u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u093e \u0917\u092f\u093e', toast_removed_asset: '\u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0938\u0947 \u0939\u091f\u093e\u092f\u093e \u0917\u092f\u093e',
+    toast_removed: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u0947 \u0939\u091f\u093e\u092f\u093e \u0917\u092f\u093e', toast_cleared: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0939\u094b \u0917\u092f\u093e',
+    toast_photo_added: '\u092b\u094b\u091f\u094b \u091c\u0941\u0921\u093c \u0917\u0908', toast_photos_added: '\u092b\u094b\u091f\u094b \u091c\u0941\u0921\u093c \u0917\u0908\u0902',
+    toast_updated: '\u0906\u092a\u0915\u0947 \u095e\u0940\u0921\u092c\u0948\u0915 \u0938\u0947 \u092a\u0930\u093f\u0923\u093e\u092e \u0905\u092a\u0921\u0947\u091f \u0939\u0941\u0906', toast_signed_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f \u0939\u094b \u0917\u092f\u093e',
+    toast_guest: '\u0905\u0924\u093f\u0925\u093f \u0930\u0942\u092a \u092e\u0947\u0902 \u0926\u0947\u0916 \u0930\u0939\u0947 \u0939\u0948\u0902\u0964 \u090f\u0906\u0908 \u0915\u0947 \u0932\u093f\u090f \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
+    ai_not_configured: '\u090f\u0906\u0908 \u092a\u0939\u091a\u093e\u0928 \u0905\u092d\u0940 \u0907\u0938 \u0938\u093e\u0907\u091f \u092a\u0930 \u0938\u0947\u091f \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u0915\u0943\u092a\u092f\u093e \u0938\u093e\u0907\u091f \u0913\u0928\u0930 \u0938\u0947 \u0938\u0902\u092a\u0930\u094d\u0915 \u0915\u0930\u0947\u0902\u0964',
+    err_busy: '\u090f\u0906\u0908 \u0938\u0947\u0935\u093e \u0905\u092d\u0940 \u0935\u094d\u092f\u0938\u094d\u0924 \u0939\u0948\u0964 \u0915\u0943\u092a\u092f\u093e \u0925\u094b\u0921\u093c\u0940 \u0926\u0947\u0930 \u092e\u0947\u0902 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
+    loading_extras: '\u092e\u0942\u0932\u094d\u092f \u0907\u0924\u093f\u0939\u093e\u0938 \u0914\u0930 \u092e\u093f\u0932\u0924\u0947-\u091c\u0941\u0932\u0924\u0947 \u0909\u0924\u094d\u092a\u093e\u0926 \u0932\u094b\u0921 \u0939\u094b \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
+    sign_in_ai: '\u090f\u0906\u0908 \u0938\u0941\u0935\u093f\u0927\u093e\u0913\u0902 \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
+    confirm_clear: '\u092a\u0942\u0930\u093e \u0938\u094d\u0915\u0948\u0928 \u0907\u0924\u093f\u0939\u093e\u0938 \u0939\u091f\u093e\u090f\u0901? \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0940 \u091a\u0940\u095b\u0947\u0902 \u092c\u0928\u0940 \u0930\u0939\u0947\u0902\u0917\u0940\u0964',
+    continue_google: 'Google \u0938\u0947 \u091c\u093e\u0930\u0940 \u0930\u0916\u0947\u0902',
+    gsi_hint: '\u091c\u093e\u0930\u0940 \u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0905\u092a\u0928\u0947 Google \u0916\u093e\u0924\u0947 \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
+    skip_for_now: '\u0905\u092d\u0940 \u091b\u094b\u0921\u093c\u0947\u0902',
+    skip_hint: '\u091b\u094b\u0921\u093c\u0928\u0947 \u092a\u0930 \u0938\u092c \u0915\u0941\u091b \u0926\u0947\u0916 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902; \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f \u0938\u093e\u0907\u0928 \u0907\u0928 \u091a\u093e\u0939\u093f\u090f\u0964',
+    select: '\u091a\u0941\u0928\u0947\u0902', cancel: '\u0930\u0926\u094d\u0926 \u0915\u0930\u0947\u0902', move: '\u0932\u0947 \u091c\u093e\u090f\u0901', copy: '\u0915\u0949\u092a\u0940 \u0915\u0930\u0947\u0902', remove: '\u0939\u091f\u093e\u090f\u0901', selected: '\u091a\u092f\u0928\u093f\u0924',
+    choose_portfolio: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u091a\u0941\u0928\u0947\u0902', new_portfolio: '\u0928\u092f\u093e \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b\u2026', new_portfolio_short: '\u0928\u092f\u093e',
+    default_portfolio: '\u092e\u0947\u0930\u093e \u0938\u0902\u0917\u094d\u0930\u0939',
+    no_other_portfolios: '\u0905\u092d\u0940 \u0915\u094b\u0908 \u0914\u0930 \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u0928\u0940\u091a\u0947 \u0928\u092f\u093e \u092c\u0928\u093e\u090f\u0901\u0964',
+    portfolio_name_prompt: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u0915\u093e \u0928\u093e\u092e:',
+    moved_toast: '\u0906\u0907\u091f\u092e \u0932\u0947 \u091c\u093e\u090f \u0917\u090f', copied_toast: '\u0906\u0907\u091f\u092e \u0915\u0949\u092a\u0940 \u0939\u0941\u090f', removed_bulk: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0938\u0947 \u0939\u091f\u093e\u090f \u0917\u090f',
+    portfolio_over_time: '\u0938\u092e\u092f \u0915\u0947 \u0938\u093e\u0925 \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b', range_all: '\u092a\u0942\u0930\u093e',
+    pf_note: '\u091c\u0948\u0938\u0947-\u091c\u0948\u0938\u0947 \u0938\u0902\u0917\u094d\u0930\u0939 \u092c\u0926\u0932\u0924\u093e \u0939\u0948, \u092e\u0942\u0932\u094d\u092f \u0939\u0930 \u0926\u093f\u0928 \u0926\u0930\u094d\u091c \u0939\u094b\u0924\u093e \u0939\u0948\u0964 \u0932\u093e\u0907\u0928 \u0915\u094b \u091a\u0932\u0924\u0947 \u0926\u0947\u0916\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0915\u0932 \u092b\u093f\u0930 \u0926\u0947\u0916\u0947\u0902\u0964',
+    sort_newest: '\u0928\u0935\u0940\u0928\u0924\u092e', sort_value_high: '\u0938\u092c\u0938\u0947 \u092e\u0939\u0902\u0917\u093e', sort_value_low: '\u0938\u092c\u0938\u0947 \u0938\u0938\u094d\u0924\u093e', sort_name: '\u0928\u093e\u092e A-Z',
+    export_csv: '\u0938\u0902\u0917\u094d\u0930\u0939 \u0928\u093f\u0930\u094d\u092f\u093e\u0924 \u0915\u0930\u0947\u0902 (CSV)', filter_all: '\u0938\u092d\u0940',
+    sfx_1y: '\u00b7 1 \u0935\u0930\u094d\u0937', sfx_10y: '\u00b7 10 \u0935\u0930\u094d\u0937', yours_badge: '\u0906\u092a\u0915\u093e',
+    cam_secure: '\u0915\u0948\u092e\u0930\u0947 \u0915\u0947 \u0932\u093f\u090f \u0938\u0941\u0930\u0915\u094d\u0937\u093f\u0924 (HTTPS) \u0915\u0928\u0947\u0915\u094d\u0936\u0928 \u091a\u093e\u0939\u093f\u090f\u0964 \u0910\u092a \u0915\u093e \u0921\u093f\u092a\u094d\u0932\u0949\u092f \u0915\u093f\u092f\u093e \u0917\u092f\u093e URL \u0916\u094b\u0932\u0947\u0902\u0964',
+    cam_denied: '\u0915\u0948\u092e\u0930\u093e \u0905\u0928\u0941\u092e\u0924\u093f \u0928\u0939\u0940\u0902 \u092e\u093f\u0932\u0940\u0964 \u092c\u094d\u0930\u093e\u0909\u095b\u0930 \u0938\u0947\u091f\u093f\u0902\u0917 \u092e\u0947\u0902 \u0905\u0928\u0941\u092e\u0924\u093f \u0926\u0947\u0915\u0930 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
+    cam_none: '\u0907\u0938 \u0921\u093f\u0935\u093e\u0907\u0938 \u092a\u0930 \u0915\u094b\u0908 \u0915\u0948\u092e\u0930\u093e \u0928\u0939\u0940\u0902 \u092e\u093f\u0932\u093e\u0964 \u0906\u092a \u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964',
+    cam_busy: '\u0915\u0948\u092e\u0930\u093e \u0915\u093f\u0938\u0940 \u0914\u0930 \u0910\u092a \u092e\u0947\u0902 \u0907\u0938\u094d\u0924\u0947\u092e\u093e\u0932 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u0964 \u0909\u0938\u0947 \u092c\u0902\u0926 \u0915\u0930\u0915\u0947 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
+  },
+};
+function t(k) { return (I18N[settings.lang] && I18N[settings.lang][k]) || I18N.en[k] || k; }
+function applyI18n() {
+  document.documentElement.lang = settings.lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  const sel = $('langSelect');
+  if (sel) sel.value = settings.lang;
+  if (user) updateWelcome();
+  renderHome(); renderHistory(); renderAssets(); renderChat();
+  if (currentRecord) renderResult(currentRecord, { keepScroll: true });
+}
+const langDirective = () => settings.lang === 'hi'
+  ? '\n\nLanguage: write description, specs values, condition_estimate, rarity, demand, relation, and conversational replies in Hindi (Devanagari script). Keep product name, brand and model_number in their original form, and keep all JSON keys exactly in English as specified.'
+  : '';
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('storage', e); } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+function fmtMoney(usd, { compact = false } = {}) {
+  if (usd == null || isNaN(usd)) return '—';
+  const inINR = settings.currency === 'INR';
+  const val = inINR ? usd * fx.rate : usd;
+  const opts = { style: 'currency', currency: inINR ? 'INR' : 'USD', maximumFractionDigits: 0 };
+  if (compact && val >= 100000) opts.notation = 'compact';
+  return new Intl.NumberFormat(inINR ? 'en-IN' : 'en-US', opts).format(val);
+}
+const fmtDate = ts => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+/* ---------- storage: IndexedDB for unlimited history ---------- */
+const idb = {
+  db: null, ok: false,
+  open() {
+    return new Promise((resolve, reject) => {
+      const rq = indexedDB.open('valuater', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => { idb.db = rq.result; resolve(); };
+      rq.onerror = () => reject(rq.error);
+    });
+  },
+  get(k) {
+    return new Promise((resolve, reject) => {
+      const r = idb.db.transaction('kv').objectStore('kv').get(k);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  },
+  set(k, v) {
+    return new Promise((resolve, reject) => {
+      const tx = idb.db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(v, k);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  },
+};
+async function initStorage() {
+  try {
+    await idb.open();
+    const stored = await idb.get('history');
+    if (Array.isArray(stored)) historyItems = stored;
+    else {
+      // one-time migration from localStorage
+      historyItems = load(LS.history, []);
+      if (historyItems.length) await idb.set('history', historyItems);
+    }
+    idb.ok = true;
+  } catch {
+    historyItems = load(LS.history, []);
+  }
+}
+
+/* daily portfolio snapshots — real data for the market-style chart */
+function updateSeries() {
+  const day = new Date().toISOString().slice(0, 10);
+  const total = historyItems.filter(r => r.asset).reduce((sum, r) => sum + (displayValueUsd(r) || 0), 0);
+  let series = load(LS_EXTRA.series, []);
+  const last = series[series.length - 1];
+  if (last && last.d === day) last.v = total;
+  else series.push({ d: day, v: total });
+  if (series.length > 1100) series = series.slice(-1100);
+  save(LS_EXTRA.series, series);
+}
+
+/* ---------- theme ---------- */
+function applyTheme() {
+  const sys = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const mode = settings.theme === 'system' ? (sys ? 'dark' : 'light') : settings.theme;
+  document.documentElement.dataset.theme = mode;
+  document.querySelectorAll('[data-set-theme]').forEach(b =>
+    b.setAttribute('aria-checked', String(b.dataset.setTheme === settings.theme)));
+  if (trendChart && currentRecord) renderTrendChart(currentRecord.data);
+}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (settings.theme === 'system') applyTheme();
+});
+
+/* ---------- currency ---------- */
+function applyCurrency() {
+  document.querySelectorAll('.currency-toggle button').forEach(b =>
+    b.setAttribute('aria-checked', String(b.dataset.currency === settings.currency)));
+  document.querySelectorAll('[data-set-currency]').forEach(b =>
+    b.setAttribute('aria-checked', String(b.dataset.setCurrency === settings.currency)));
+  if (currentRecord) renderResult(currentRecord, { keepScroll: true });
+  renderHome();
+  renderHistory();
+  renderAssets();
+  renderChat();
+}
+async function refreshFx() {
+  const cached = load(LS.fx, null);
+  if (cached && Date.now() - cached.ts < FX_TTL) { fx = cached; updateFxNote(); return; }
+  for (const src of FX_SOURCES) {
+    try {
+      const r = await fetch(src.url);
+      const rate = src.pick(await r.json());
+      if (rate) {
+        fx = { rate, ts: Date.now(), live: true };
+        save(LS.fx, fx);
+        break;
+      }
+    } catch { /* try next source */ }
+  }
+  updateFxNote();
+}
+function updateFxNote() {
+  const el = $('fxNote');
+  if (el) el.textContent = `1 USD ≈ ₹${fx.rate.toFixed(2)}${fx.live ? ' (live rate)' : ' (approx.)'}`;
+}
+
+/* ---------- views ---------- */
+function showView(id) {
+  ['homeView', 'scanView', 'historyView', 'assetsView', 'chatView', 'settingsView'].forEach(v => { $(v).hidden = v !== id; });
+  const tabView = (id === 'scanView' || id === 'chatView') ? 'homeView' : id;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tabView));
+  if (id === 'homeView') renderHome();
+  if (id !== 'scanView') stopCamera();
+  if (id !== 'assetsView' && selMode) { selMode = false; selIds.clear(); }
+  const bb = $('bulkBar');
+  if (bb && id !== 'assetsView') bb.hidden = true;
+  if (id === 'historyView') renderHistory();
+  if (id === 'assetsView') renderAssets();
+  if (id === 'chatView') { renderChat(); requestAnimationFrame(scrollChatToEnd); }
+  window.scrollTo(0, 0);
+}
+
+/* ---------- auth ---------- */
+function decodeJwt(cred) {
+  const part = cred.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  const json = decodeURIComponent(atob(part).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+  return JSON.parse(json);
+}
+function onGoogleCredential(resp) {
+  try {
+    const p = decodeJwt(resp.credential);
+    user = { name: p.name || p.email, given: p.given_name || '', email: p.email, picture: p.picture || '', sub: p.sub };
+    save(LS.user, user);
+    enterApp();
+    toast(`Signed in as ${user.name}`);
+  } catch (e) {
+    console.error(e);
+    toast('Sign-in failed. Please try again.');
+  }
+}
+function initGsi() {
+  if (!effClientId() || !window.google || !google.accounts || gsiReady) return;
+  try {
+    google.accounts.id.initialize({
+      client_id: effClientId(),
+      callback: onGoogleCredential,
+      auto_select: false,
+      ux_mode: 'popup',
+    });
+    // Real GIS button rendered invisibly over the custom "Continue with Google" pill
+    google.accounts.id.renderButton($('gsiButton'), {
+      theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 220,
+    });
+    gsiReady = true;
+  } catch (e) {
+    console.error('GSI init', e);
+    $('gsiHint').textContent = 'Could not load Google Sign-In. Check the Client ID and that this URL is an authorized origin.';
+  }
+}
+function showAuth() {
+  $('authView').hidden = false;
+  $('shell').hidden = true;
+  $('resultView').hidden = true;
+  $('originCode').textContent = location.origin.startsWith('http') ? location.origin : 'your deployed https:// URL';
+  const hasId = !!effClientId();
+  $('gsiWrap').hidden = !hasId;
+  $('oauthSetup').hidden = hasId;
+  if (hasId) {
+    if (window.google && google.accounts) initGsi();
+    else {
+      let tries = 0;
+      const t = setInterval(() => {
+        if (window.google && google.accounts) { clearInterval(t); initGsi(); }
+        else if (++tries > 40) {
+          clearInterval(t);
+          $('gsiHint').textContent = 'Google Sign-In script failed to load. Check your connection and reload.';
+        }
+      }, 250);
+    }
+  }
+}
+function enterApp() {
+  $('authView').hidden = true;
+  $('shell').hidden = false;
+  $('avatarImg').src = user.picture || avatarFallback(user.name);
+  $('settingsAvatar').src = user.picture || avatarFallback(user.name);
+  $('settingsName').textContent = user.name;
+  $('settingsEmail').textContent = !isGuest() ? user.email : HOSTED ? 'Not signed in — AI features locked' : t('static_account');
+  $('signOutBtn').hidden = isGuest();
+  $('signInBtn').hidden = !isGuest() || !HOSTED;
+  const showCfg = isSetupMode() && !isGuest();
+  $('apiKeyCard').hidden = HOSTED && !showCfg;
+  $('clientIdCard').hidden = !HOSTED || !showCfg;
+  updateWelcome();
+  showView('homeView');
+}
+function updateWelcome() {
+  const h = new Date().getHours();
+  const slot = t(h < 5 ? 'greet_late' : h < 12 ? 'greet_morning' : h < 17 ? 'greet_afternoon' : 'greet_evening');
+  if (isGuest()) {
+    $('welcomeTitle').textContent = `${slot}, ${t('guest_name')}`;
+    $('welcomeSub').textContent = t(HOSTED ? 'guest_sub' : effApiKey() ? 'welcome_sub' : 'static_sub');
+  } else {
+    const first = (user.given || (user.name || '').split(/\s+/)[0] || '').replace(/^./, c => c.toUpperCase());
+    $('welcomeTitle').textContent = first ? `${slot}, ${first}` : slot;
+    $('welcomeSub').textContent = t('welcome_sub');
+  }
+}
+function renderHome() {
+  if (!$('ovPortfolio')) return;
+  const items = assetItems();
+  const total = items.reduce((sum, r) => sum + (displayValueUsd(r) || 0), 0);
+  $('ovPortfolio').textContent = items.length ? fmtMoney(total, { compact: true }) : '—';
+  $('ovAssets').textContent = String(items.length);
+  $('ovScans').textContent = String(historyItems.length);
+}
+function enterAsGuest() {
+  user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' };
+  save(LS.user, user);
+  enterApp();
+  toast(t('toast_guest'));
+}
+/* A saved, real result so the full report can be seen without a key. */
+function openSample() {
+  const s = window.VALUATER_SAMPLE;
+  if (!s) return;
+  openResult({ id: 'sample', ts: s.ts, thumb: s.thumb, img: s.img, photos: [], verified: null, data: s.data,
+    notes: '', fields: [], asset: false, customValueUsd: null, enriched: true, sample: true });
+}
+/* Gate for AI features. Returns true when the caller should stop. */
+function aiGate() {
+  if (isGuest() && HOSTED) {
+    toast(t('sign_in_ai'));
+    user = null;
+    localStorage.removeItem(LS.user);
+    showAuth();
+    return true;
+  }
+  if (!effApiKey() && !(CONFIG.USE_PROXY && !proxyDead)) {
+    if (isSetupMode() || !HOSTED) {
+      toast(HOSTED ? 'Add your Gemini API key below' : t('need_key'));
+      showView('settingsView');
+      $('apiKeyInput').focus();
+    } else {
+      toast(t('ai_not_configured'));
+    }
+    return true;
+  }
+  return false;
+}
+const avatarFallback = name => 'data:image/svg+xml,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#222222"/><text x="32" y="41" font-family="sans-serif" font-size="26" fill="#fff" text-anchor="middle" font-weight="700">${esc((name || '?')[0].toUpperCase())}</text></svg>`);
+function signOut() {
+  user = null;
+  localStorage.removeItem(LS.user);
+  try { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); } catch {}
+  stopCamera();
+  showAuth();
+  toast(t('toast_signed_out'));
+}
+
+/* ---------- camera ---------- */
+async function startCamera() {
+  $('vpError').hidden = true;
+  if (!window.isSecureContext) {
+    return camError(t('cam_secure'));
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return camError('This browser does not support camera access. You can still upload a photo.');
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+      audio: false,
+    });
+  } catch (e) {
+    if (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+      return camError(t('cam_denied'));
+    if (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')
+      return camError(t('cam_none'));
+    if (e.name === 'NotReadableError')
+      return camError(t('cam_busy'));
+    return camError('Could not start the camera: ' + (e.message || e.name));
+  }
+  const v = $('cameraFeed');
+  v.srcObject = stream;
+  v.hidden = false;
+  try { await v.play(); } catch {}
+  $('vpIdle').hidden = true;
+  $('captureImg').hidden = true;
+  $('liveControls').hidden = false;
+  $('captureControls').hidden = true;
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    hasMultipleCams = devs.filter(d => d.kind === 'videoinput').length > 1;
+  } catch { hasMultipleCams = false; }
+  $('flipBtn').hidden = !hasMultipleCams;
+}
+function camError(msg) {
+  stopCamera();
+  $('vpIdle').hidden = true;
+  $('vpError').hidden = false;
+  $('vpErrorMsg').textContent = msg;
+}
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const v = $('cameraFeed');
+  v.srcObject = null;
+  v.hidden = true;
+  $('liveControls').hidden = true;
+}
+async function flipCamera() {
+  facing = facing === 'environment' ? 'user' : 'environment';
+  stopCamera();
+  await startCamera();
+}
+function scaleToDataUrl(source, w, h, max, q) {
+  const scale = Math.min(1, max / Math.max(w, h));
+  const c = $('workCanvas');
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
+  c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+function capturePhoto() {
+  const v = $('cameraFeed');
+  if (!v.videoWidth) { toast('Camera not ready yet'); return; }
+  capturedFull = scaleToDataUrl(v, v.videoWidth, v.videoHeight, 768, 0.8);
+  capturedMid = scaleToDataUrl(v, v.videoWidth, v.videoHeight, 640, 0.78);
+  capturedThumb = scaleToDataUrl(v, v.videoWidth, v.videoHeight, 256, 0.75);
+  stopCamera();
+  showCaptured();
+}
+function showCaptured() {
+  const img = $('captureImg');
+  img.src = capturedFull;
+  img.hidden = false;
+  $('vpIdle').hidden = true;
+  $('vpError').hidden = true;
+  $('captureControls').hidden = false;
+  $('liveControls').hidden = true;
+}
+function retake() {
+  capturedFull = capturedMid = capturedThumb = null;
+  $('captureImg').hidden = true;
+  $('captureControls').hidden = true;
+  startCamera();
+}
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file);
+  const im = new Image();
+  im.onload = () => {
+    capturedFull = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 768, 0.8);
+    capturedMid = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 640, 0.78);
+    capturedThumb = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 256, 0.75);
+    URL.revokeObjectURL(url);
+    stopCamera();
+    showCaptured();
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); toast('Could not read that image'); };
+  im.src = url;
+}
+
+/* ---------- barcode verification (free, keyless) ---------- */
+async function detectBarcode(dataUrl) {
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+    const im = new Image();
+    await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = dataUrl; });
+    const found = await det.detect(im);
+    return found && found.length ? found[0].rawValue : null;
+  } catch { return null; }
+}
+async function lookupBarcode(code) {
+  for (const mk of BARCODE_SOURCES) {
+    try {
+      const r = await fetch(mk(code));
+      if (!r.ok) continue;
+      const j = await r.json();
+      const p = j && j.product;
+      if (j && j.status === 1 && p && (p.product_name || p.brands)) {
+        return {
+          name: p.product_name || '',
+          brand: (p.brands || '').split(',')[0].trim(),
+          quantity: p.quantity || '',
+          categories: p.categories || '',
+          image_url: p.image_front_url || p.image_url || '',
+          source: mk(code).includes('openfoodfacts') ? 'Open Food Facts' : 'Open Products Facts',
+        };
+      }
+    } catch { /* try next database */ }
+  }
+  return null;
+}
+
+/* ---------- recognition (Gemini) ---------- */
+const FULL_SCHEMA = {
+  type: 'object',
+  properties: {
+    identified: { type: 'boolean' },
+    name: { type: 'string' },
+    brand: { type: ['string', 'null'] },
+    category: { type: ['string', 'null'] },
+    origin_country: { type: ['string', 'null'] },
+    manufacturer: { type: ['string', 'null'] },
+    variant: { type: ['string', 'null'] },
+    model_number: { type: ['string', 'null'] },
+    release_year: { type: ['integer', 'null'] },
+    rarity: { type: ['string', 'null'] },
+    demand: { type: ['string', 'null'] },
+    msrp_usd: { type: ['number', 'null'] },
+    condition_estimate: { type: ['string', 'null'] },
+    condition_values: {
+      type: ['object', 'null'],
+      properties: {
+        mint_usd: { type: ['number', 'null'] },
+        good_usd: { type: ['number', 'null'] },
+        fair_usd: { type: ['number', 'null'] },
+      },
+    },
+    confidence: { type: 'number' },
+    description: { type: 'string' },
+    est_value_usd: { type: ['number', 'null'] },
+    value_low_usd: { type: ['number', 'null'] },
+    value_high_usd: { type: ['number', 'null'] },
+    value_trend_5yr: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { year: { type: 'integer' }, value_usd: { type: ['number', 'null'] } },
+        required: ['year'],
+      },
+    },
+    value_trend_10yr: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { year: { type: 'integer' }, value_usd: { type: ['number', 'null'] } },
+        required: ['year'],
+      },
+    },
+    value_trend_12mo: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { month: { type: 'string' }, value_usd: { type: ['number', 'null'] } },
+        required: ['month'],
+      },
+    },
+    specs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { label: { type: 'string' }, value: { type: 'string' } },
+        required: ['label', 'value'],
+      },
+    },
+    alternates: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, confidence: { type: ['number', 'null'] } },
+        required: ['name'],
+      },
+    },
+    similar_products: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          brand: { type: ['string', 'null'] },
+          est_price_usd: { type: ['number', 'null'] },
+          relation: { type: ['string', 'null'] },
+          wiki_image_query: { type: ['string', 'null'] },
+        },
+        required: ['name'],
+      },
+    },
+  },
+  required: ['identified', 'name', 'confidence', 'description'],
+};
+
+const ANALYZE_PROMPT = `You are a product identification engine (in the spirit of Google Lens). Analyze the photo and identify the main product or object as precisely as possible - exact brand, model and variant when you are confident.
+
+Rules:
+- All monetary values are plain numbers in USD.
+- est_value_usd: current typical market/resale value in 2026 for the exact item as it appears. value_low_usd / value_high_usd: realistic range.
+- origin_country: where the brand originates; manufacturer: company that makes it.
+- variant: exact edition/trim/colorway/storage/size variant visible or most likely. model_number: manufacturer model/reference number if identifiable. release_year: year this product/variant launched.
+- rarity: one of "Common", "Popular", "Limited", "Rare", "Collectible", "Discontinued". demand: current resale market demand, one of "High", "Medium", "Low".
+- msrp_usd: original launch retail price in USD. condition_estimate: apparent condition from the photo (e.g. "Like new", "Used, good", "Worn").
+- condition_values: typical current resale value by condition {mint_usd, good_usd, fair_usd}; null when condition-based pricing is not meaningful for this item.
+- specs: 5 to 8 informative label/value pairs (materials, dimensions, launch year, key features).
+- alternates: up to 3 other products this could plausibly be, most likely first.
+- If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category accordingly, and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
+- confidence: 0..1 for the primary identification.
+Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, alternates. No markdown, no commentary.`;
+
+// Phase 1 (fast): identity + valuation only — everything needed to show a result.
+const CORE_SCHEMA = { type: 'object', properties: {}, required: ['identified', 'name', 'confidence', 'description'] };
+// Phase 2 (background): the token-heavy extras that used to blow the time budget.
+const ENRICH_SCHEMA = { type: 'object', properties: {}, required: [] };
+(() => {
+  const heavy = ['value_trend_5yr', 'value_trend_10yr', 'value_trend_12mo', 'similar_products'];
+  for (const [k, v] of Object.entries(FULL_SCHEMA.properties)) {
+    if (heavy.includes(k)) { if (k !== 'value_trend_10yr') ENRICH_SCHEMA.properties[k] = v; }
+    else CORE_SCHEMA.properties[k] = v;
+  }
+})();
+
+const ENRICH_PROMPT = `For the product named below, return ONLY JSON with these keys:
+- value_trend_5yr: one entry per year for the last 5 calendar years through 2026, {year, value_usd}; null before launch.
+- value_trend_12mo: 12 entries for the last 12 months, {month:"YYYY-MM", value_usd}, realistic month-to-month movement.
+- similar_products: exactly 6 close competitors / same-line / visually similar items, each {name, brand, est_price_usd, relation, wiki_image_query}. wiki_image_query is the most likely English Wikipedia article title for that product.
+All money values are plain USD numbers. No markdown, no commentary.`;
+
+/* Robust JSON extraction: tolerates code fences or stray prose around the object */
+function extractJson(text) {
+  if (!text) throw new Error('empty');
+  let t = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a === -1 || b === -1) throw new Error('no json');
+  return JSON.parse(t.slice(a, b + 1));
+}
+
+function apiErr(status, detail) {
+  if (status === 400 && /API key/i.test(detail)) return new Error('That Gemini API key looks invalid. Check it in Settings.');
+  if (status === 401 || status === 403) return new Error('The API key was rejected (restricted or disabled). Check it in Settings.');
+  if (status === 429) return new Error(t('err_busy'));
+  if (isTransient(status)) return new Error(t('err_busy'));
+  return new Error(detail || `Recognition failed (HTTP ${status}).`);
+}
+// 502/504 = our serverless proxy timed out; 503/429 = Gemini capacity. All worth
+// retrying, then falling back to a lighter/faster model instead of failing.
+const isTransient = status => status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const isModelGone = (status, detail) =>
+  (status === 404 || status === 400) && /model|not (available|found|supported)|deprecated|no longer/i.test(detail);
+
+/* Calls the Gemini Interactions API, walking a model fallback chain.
+   Degrades gracefully: drops response_format if rejected, falls back to the
+   legacy generateContent endpoint if the Interactions endpoint is missing.
+   parts: array of {type:'text', text} | {type:'image', mime_type, data}.
+   Returns the model's raw output text. */
+/* Single request path: serverless proxy first (key stays server-side),
+   direct call with the local key only when the proxy is not deployed. */
+async function aiFetch(path, body, apiKey) {
+  if (CONFIG.USE_PROXY && !proxyDead) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 25000); // never hang the UI
+    try {
+      const r = await fetch(PROXY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, body }),
+        signal: ctl.signal,
+      });
+      // Only a hard 404 means the function genuinely is not deployed here.
+      if (r.status === 404) proxyDead = true;
+      else return r;
+    } catch {
+      // Dropped connection or client timeout: transient, NOT a missing proxy.
+      // Report it as a retryable status so the caller retries / falls back a model.
+      return { ok: false, status: 504, json: async () => ({ error: { message: 'proxy timeout' } }) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (!apiKey) throw new Error(t('ai_not_configured'));
+  return fetch(GLA + path + `?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify(body),
+  });
+}
+
+async function aiText(apiKey, parts, schema) {
+  let lastErr = null;
+
+  for (const path of INTERACTIONS_PATHS) {
+    let endpointMissing = false;
+    for (const model of MODEL_CHAIN) {
+      let retried = false;
+      for (const withSchema of (schema ? [true, false] : [false])) {
+        const body = {
+          model,
+          input: parts,
+          generation_config: { temperature: schema ? 0.25 : 0.6 },
+        };
+        if (withSchema) body.response_format = [{ type: 'text', mime_type: 'application/json', schema }];
+        let r;
+        try { r = await aiFetch(path, body, apiKey); }
+        catch (e) {
+          if (e.message === t('ai_not_configured')) throw e;
+          throw new Error('Network error. Check your connection and try again.');
+        }
+        if (r.ok) {
+          const j = await r.json();
+          let text = j.output_text || '';
+          if (!text && Array.isArray(j.steps)) {
+            for (const s of j.steps) {
+              if (s.type === 'model_output' && Array.isArray(s.content)) {
+                text = s.content.filter(c => c.type === 'text').map(c => c.text).join('');
+              }
+            }
+          }
+          return text;
+        }
+        let detail = '';
+        try { detail = (await r.json()).error?.message || ''; } catch {}
+        if (r.status === 404 && !detail) { endpointMissing = true; break; }          // endpoint itself missing → next path
+        if (withSchema && r.status === 400 && /response_format|schema|unknown|invalid/i.test(detail)) continue; // retry same model without schema
+        if (isModelGone(r.status, detail)) { lastErr = apiErr(r.status, detail); break; } // next model
+        if (isTransient(r.status)) {                                                 // busy or proxy timeout
+          lastErr = apiErr(r.status, detail);
+          if (!retried) { retried = true; await wait(1200); continue; }              // one quick retry, same model
+          break;                                                                     // then try the next (faster) model
+        }
+        throw apiErr(r.status, detail);                                              // fatal (key, quota, etc.)
+      }
+      if (endpointMissing) break;
+    }
+    if (!endpointMissing) break; // model chain exhausted on a live endpoint → stop
+  }
+
+  // Legacy generateContent fallback
+  const legacyParts = parts.map(p => p.type === 'image'
+    ? { inline_data: { mime_type: p.mime_type, data: p.data } }
+    : { text: p.text });
+  for (const model of MODEL_CHAIN) {
+    const body = {
+      contents: [{ parts: legacyParts }],
+      generationConfig: schema
+        ? { temperature: 0.25, response_mime_type: 'application/json' }
+        : { temperature: 0.6 },
+    };
+    let r;
+    try { r = await aiFetch(`/v1beta/models/${model}:generateContent`, body, apiKey); }
+    catch (e) {
+      if (e.message === t('ai_not_configured')) throw e;
+      throw new Error('Network error. Check your connection and try again.');
+    }
+    if (r.ok) {
+      const j = await r.json();
+      return j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+    }
+    let detail = '';
+    try { detail = (await r.json()).error?.message || ''; } catch {}
+    if (isModelGone(r.status, detail) || isTransient(r.status)) { lastErr = apiErr(r.status, detail); continue; }
+    throw apiErr(r.status, detail);
+  }
+  throw lastErr || new Error('No available Gemini model could be reached. Please try again later.');
+}
+
+async function recognize(apiKey, prompt, imageB64, contextText) {
+  const fullPrompt = (contextText
+    ? `${prompt}\n\nAdditional context from the user (trust it for condition, variant and location):\n${contextText}`
+    : prompt) + langDirective();
+  const text = await aiText(apiKey, [
+    { type: 'text', text: fullPrompt },
+    { type: 'image', mime_type: 'image/jpeg', data: imageB64 },
+  ], CORE_SCHEMA);
+  return extractJson(text);
+}
+
+/* Phase 2: fetch trends + similar products after the result is already on screen. */
+async function enrichRecord(rec) {
+  if (rec.enriched || rec.enriching) return;
+  rec.enriching = true;
+  if (currentRecord === rec) renderResult(rec, { keepScroll: true });
+  try {
+    const d = rec.data;
+    const who = `${d.name}${d.brand ? ' by ' + d.brand : ''}${d.variant ? ' (' + d.variant + ')' : ''}${d.est_value_usd != null ? ', currently worth about ' + Math.round(d.est_value_usd) + ' USD' : ''}.`;
+    const text = await aiText(effApiKey(), [{ type: 'text', text: ENRICH_PROMPT + '\n\nProduct: ' + who + langDirective() }], ENRICH_SCHEMA);
+    const extra = extractJson(text);
+    rec.data = Object.assign({}, rec.data, extra);
+    rec.enriched = true;
+  } catch (e) {
+    rec.enrichFailed = true;
+  } finally {
+    rec.enriching = false;
+    persistHistory();
+    if (currentRecord === rec) renderResult(rec, { keepScroll: true });
+    renderHistory();
+  }
+}
+
+async function analyze() {
+  if (analyzing || !capturedFull) return;
+  if (aiGate()) return;
+  analyzing = true;
+  $('identifyBtn').disabled = true;
+  $('scanline').hidden = false;
+  $('vpAnalyzing').hidden = false;
+  $('analyzeStatus').textContent = t('identifying');
+  try {
+    // free precision boost: read the barcode locally, verify against open product databases
+    let verified = null, barcode = null, bcContext = '';
+    barcode = await detectBarcode(capturedFull);
+    if (barcode) {
+      $('analyzeStatus').textContent = t('bc_verifying');
+      verified = await lookupBarcode(barcode);
+      bcContext = `A barcode was detected on the item: ${barcode}.`;
+      if (verified) {
+        bcContext += ` VERIFIED product data from ${verified.source} (treat as authoritative for identity): name "${verified.name}", brand "${verified.brand}"${verified.quantity ? ', quantity ' + verified.quantity : ''}${verified.categories ? ', categories: ' + verified.categories : ''}.`;
+      }
+      $('analyzeStatus').textContent = t('identifying');
+    }
+    let data;
+    try {
+      data = await recognize(effApiKey(), ANALYZE_PROMPT, capturedFull.split(',')[1], bcContext || undefined);
+    } catch (e) {
+      if (e.message === 'empty' || e.message === 'no json' || e instanceof SyntaxError)
+        throw new Error('Could not read the recognition result. Please retry.');
+      throw e;
+    }
+    $('analyzeStatus').textContent = t('reading');
+    if (!data.identified) throw new Error('Could not identify anything in this photo. Try a clearer, closer shot.');
+
+    const rec = {
+      id: newId(),
+      ts: Date.now(),
+      thumb: capturedThumb,
+      img: capturedMid,
+      photos: [],
+      verified: verified ? { code: barcode, source: verified.source, image_url: verified.image_url } : (barcode ? { code: barcode, source: null } : null),
+      data, notes: '', fields: [], asset: false, customValueUsd: null,
+    };
+    addToHistory(rec);
+    openResult(rec, { fresh: true });
+    enrichRecord(rec);
+  } catch (e) {
+    toast(e.message || 'Recognition failed');
+  } finally {
+    analyzing = false;
+    $('identifyBtn').disabled = false;
+    $('scanline').hidden = true;
+    $('vpAnalyzing').hidden = true;
+  }
+}
+
+/* ---------- history & assets (one list; assets are flagged records) ---------- */
+const newId = () => (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(36).slice(2);
+const assetItems = () => historyItems.filter(r => r.asset);
+const displayValueUsd = rec => (rec.customValueUsd != null ? rec.customValueUsd : rec.data.est_value_usd);
+
+function addToHistory(rec) {
+  historyItems.unshift(rec);
+  persistHistory();
+}
+function toggleAsset(rec) {
+  rec.asset = !rec.asset;
+  if (rec.asset) rec.portfolioId = rec.portfolioId || curPortfolio;
+  persistHistory();
+  updateAssetBtn();
+  renderResult(rec, { keepScroll: true });
+  toast(rec.asset ? t('toast_saved_asset') : t('toast_removed_asset'));
+}
+function updateAssetBtn() {
+  if (!currentRecord) return;
+  $('saveAssetBtn').classList.toggle('saved', !!currentRecord.asset);
+  $('saveAssetLabel').textContent = currentRecord.asset ? t('in_assets') : t('save_to_assets');
+}
+function renderAssets() {
+  const list = $('assetsList');
+  if (!list) return;
+  const chips = $('pfChips');
+  if (chips) {
+    chips.innerHTML = portfolios.map(p =>
+      `<button class="pf-chip" data-pf="${p.id}" role="radio" aria-checked="${p.id === curPortfolio}" type="button">${esc(pfName(p))}</button>`
+    ).join('') + `<button class="pf-chip" data-newpf type="button">+ ${esc(t('new_portfolio_short'))}</button>`;
+  }
+  const q = ($('assetsSearch') && $('assetsSearch').value || '').trim().toLowerCase();
+  const items = assetItems().filter(r => recPf(r) === curPortfolio).filter(r => {
+    if (!q) return true;
+    const d = r.data;
+    return [d.name, d.brand, d.category, r.notes].filter(Boolean).join(' ').toLowerCase().includes(q);
+  });
+  $('assetsEmpty').hidden = items.length > 0 || q.length > 0;
+  const total = items.reduce((sum, r) => sum + (displayValueUsd(r) || 0), 0);
+  $('assetsTotal').textContent = items.length ? fmtMoney(total) : '—';
+  $('assetsCount').textContent = items.length
+    ? `${items.length} ${items.length > 1 ? t('item_many') : t('item_one')} · ${t('assets_note')}`
+    : t('assets_hint');
+  list.innerHTML = items.map(it => `
+    <li class="history-item${selIds.has(it.id) ? ' selected' : ''}">
+      <button class="history-open" data-open="${it.id}" type="button">
+        ${selMode ? `<span class="hist-sel">✓</span>` : ''}
+        <img class="history-thumb" src="${it.thumb}" alt="">
+        <span class="history-body">
+          <strong>${esc(it.data.name)}</strong>
+          <span>${esc(it.data.brand || it.data.category || '')}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
+        </span>
+        <span class="history-value">${fmtMoney(displayValueUsd(it), { compact: true })}${it.customValueUsd != null ? '<span class="asset-own">' + t('yours_badge') + '</span>' : ''}</span>
+      </button>
+      ${selMode ? '' : `
+      <button class="history-del" data-unasset="${it.id}" type="button" aria-label="Remove ${esc(it.data.name)} from assets">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><line x1="4" y1="4" x2="20" y2="20"/></svg>
+      </button>`}
+    </li>`).join('');
+  if (q && items.length === 0) {
+    list.innerHTML = `<li class="empty-state" style="display:flex"><p>${t('no_results')} “${esc(q)}”.</p></li>`;
+  }
+  $('selToggle').textContent = selMode ? t('cancel') : t('select');
+  document.body.classList.toggle('sel-mode', selMode);
+  updateBulkBar();
+  renderPfChart();
+}
+function updateBulkBar() {
+  const bar = $('bulkBar');
+  if (!bar) return;
+  bar.hidden = !(selMode && selIds.size && !$('assetsView').hidden);
+  $('bulkCount').textContent = `${selIds.size} ${t('selected')}`;
+}
+function exitSelMode() { selMode = false; selIds.clear(); renderAssets(); }
+function openPfPicker(action) {
+  pendingBulk = action;
+  const listEl = $('pfPickerList');
+  listEl.innerHTML = portfolios.filter(p => p.id !== curPortfolio)
+    .map(p => `<button type="button" data-pick="${p.id}">${esc(pfName(p))}</button>`).join('')
+    || `<p class="muted" style="margin:0;font-size:13px">${esc(t('no_other_portfolios'))}</p>`;
+  $('pfPicker').hidden = false;
+}
+function applyBulk(targetPf) {
+  const ids = [...selIds];
+  if (pendingBulk === 'move') {
+    historyItems.forEach(r => { if (ids.includes(r.id)) r.portfolioId = targetPf; });
+    toast(`${ids.length} ${t('moved_toast')}`);
+  } else if (pendingBulk === 'copy') {
+    const copies = historyItems.filter(r => ids.includes(r.id)).map(r =>
+      ({ ...JSON.parse(JSON.stringify(r)), id: newId(), portfolioId: targetPf }));
+    historyItems.unshift(...copies);
+    toast(`${ids.length} ${t('copied_toast')}`);
+  }
+  pendingBulk = null;
+  $('pfPicker').hidden = true;
+  persistHistory();
+  exitSelMode();
+}
+/* portfolio-over-time chart from real daily snapshots */
+function renderPfChart() {
+  const card = $('pfChartCard');
+  if (!card || !window.Chart) return;
+  const series = load(LS_EXTRA.series, []);
+  card.hidden = !(assetItems().length > 0 || series.length >= 2);
+  if (card.hidden) return;
+  let pts = series;
+  if (pfRange > 0) {
+    const cutoff = new Date(Date.now() - pfRange * 86400000).toISOString().slice(0, 10);
+    pts = series.filter(p => p.d >= cutoff);
+  }
+  $('pfNote').hidden = pts.length >= 2;
+  document.querySelectorAll('#pfRanges button').forEach(b =>
+    b.setAttribute('aria-checked', String(+b.dataset.range === pfRange)));
+  const gain = $('pfGain');
+  if (pts.length >= 2 && pts[0].v > 0) {
+    const pct = Math.round(((pts[pts.length - 1].v - pts[0].v) / pts[0].v) * 100);
+    gain.hidden = false;
+    gain.className = `delta ${pct >= 0 ? 'up' : 'down'}`;
+    gain.textContent = `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%`;
+  } else gain.hidden = true;
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue('--ok').trim() || '#0a8754';
+  const line = css.getPropertyValue('--line').trim();
+  const muted = css.getPropertyValue('--muted').trim();
+  const values = pts.map(p => settings.currency === 'INR' ? p.v * fx.rate : p.v);
+  const labels = pts.map(p => new Date(p.d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
+  if (pfChart) pfChart.destroy();
+  pfChart = new Chart($('pfCanvas'), {
+    type: 'line',
+    data: { labels, datasets: [{ data: values, borderColor: accent, backgroundColor: hexToRgba(accent, 0.12), fill: true, tension: 0.3, pointRadius: pts.length > 40 ? 0 : 2.5, borderWidth: 2 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: ctx => fmtMoneyAxis(ctx.parsed.y, false) } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: muted, font: { size: 10 }, maxTicksLimit: 6 } },
+        y: { grid: { color: line }, border: { display: false }, ticks: { color: muted, font: { size: 10 }, maxTicksLimit: 4, callback: v => fmtMoneyAxis(v, true) } },
+      },
+    },
+  });
+}
+function persistHistory() {
+  updateSeries();
+  if (idb.ok) { idb.set('history', historyItems).catch(() => {}); return; }
+  // fallback path when IndexedDB is unavailable
+  try { localStorage.setItem(LS.history, JSON.stringify(historyItems)); }
+  catch {
+    while (historyItems.length > 1) {
+      historyItems.pop();
+      try { localStorage.setItem(LS.history, JSON.stringify(historyItems)); return; } catch {}
+    }
+  }
+}
+function savePortfolios() { save(LS_EXTRA.portfolios, portfolios); }
+const pfName = p => p.name || t('default_portfolio');
+const recPf = r => r.portfolioId || 'default';
+function renderHistory() {
+  const listEl = $('historyList');
+  if (!listEl) return;
+  // smart filters: category chips derived from the data + sort
+  const catCount = {};
+  historyItems.forEach(r => { const c = r.data.category; if (c) catCount[c] = (catCount[c] || 0) + 1; });
+  const cats = Object.entries(catCount).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+  if (histFilter.cat && !cats.includes(histFilter.cat)) histFilter.cat = '';
+  const chipsEl = $('catChips');
+  if (chipsEl) {
+    chipsEl.innerHTML = `<button class="cat-chip" data-cat="" role="radio" aria-checked="${!histFilter.cat}" type="button">${t('filter_all')}</button>`
+      + cats.map(c => `<button class="cat-chip" data-cat="${esc(c)}" role="radio" aria-checked="${histFilter.cat === c}" type="button">${esc(c)}</button>`).join('');
+  }
+  const q = ($('historySearch').value || '').trim().toLowerCase();
+  let items = historyItems.filter(it => {
+    if (histFilter.cat && it.data.category !== histFilter.cat) return false;
+    if (!q) return true;
+    const d = it.data;
+    return [d.name, d.brand, d.category, d.description].filter(Boolean).join(' ').toLowerCase().includes(q);
+  });
+  if (histFilter.sort === 'valhi') items = [...items].sort((a, b) => (displayValueUsd(b) || 0) - (displayValueUsd(a) || 0));
+  else if (histFilter.sort === 'vallo') items = [...items].sort((a, b) => (displayValueUsd(a) || 0) - (displayValueUsd(b) || 0));
+  else if (histFilter.sort === 'name') items = [...items].sort((a, b) => a.data.name.localeCompare(b.data.name));
+  $('historyEmpty').hidden = items.length > 0 || q.length > 0;
+  listEl.innerHTML = items.map(it => `
+    <li class="history-item">
+      <button class="history-open" data-open="${it.id}" type="button">
+        <img class="history-thumb" src="${it.thumb}" alt="">
+        <span class="history-body">
+          <strong>${esc(it.data.name)}${it.asset ? '<span class="asset-flag" title="In My Assets"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span>' : ''}</strong>
+          <span>${esc(it.data.brand || it.data.category || '')}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
+        </span>
+        <span class="history-value">${fmtMoney(displayValueUsd(it), { compact: true })}</span>
+      </button>
+      <button class="history-del" data-del="${it.id}" type="button" aria-label="Delete ${esc(it.data.name)}">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+      </button>
+    </li>`).join('');
+  if (q && items.length === 0) {
+    listEl.innerHTML = `<li class="empty-state" style="display:flex"><p>${t('no_results')} “${esc(q)}”.</p></li>`;
+  }
+}
+
+/* ---------- result rendering ---------- */
+function openResult(rec, { fresh = false } = {}) {
+  currentRecord = rec;
+  renderResult(rec);
+  $('resultView').hidden = false;
+  $('savedBadge').hidden = !fresh;
+  try { history.pushState({ pl: 'result' }, ''); } catch {}
+  $('resultScroll').scrollTop = 0;
+}
+function closeResult() {
+  $('resultView').hidden = true;
+  currentRecord = null;
+  if (trendChart) { trendChart.destroy(); trendChart = null; }
+  // reset scan surface for the next capture
+  capturedFull = capturedMid = capturedThumb = null;
+  $('captureImg').hidden = true;
+  $('captureControls').hidden = true;
+  $('vpIdle').hidden = false;
+  renderHistory();
+}
+window.addEventListener('popstate', () => { if (!$('resultView').hidden) closeResult(); });
+
+function trendSeries(d, range) {
+  const yearly = (d.value_trend_10yr && d.value_trend_10yr.length ? d.value_trend_10yr : (d.value_trend_5yr || []))
+    .filter(p => p && p.year != null);
+  const monthly = (d.value_trend_12mo || []).filter(p => p && p.month);
+  if (range === '1y' && monthly.length) {
+    return monthly.map(m => ({
+      label: new Date(m.month + '-01').toLocaleDateString(undefined, { month: 'short' }),
+      v: m.value_usd,
+    }));
+  }
+  let ys = yearly.map(y => ({ label: String(y.year), v: y.value_usd }));
+  if (range === '5y') {
+    const minYear = new Date().getFullYear() - 4;
+    ys = ys.filter(p => +p.label >= minYear);
+  }
+  return ys;
+}
+function trendDelta(d, range) {
+  const pts = trendSeries(d, range || '5y').filter(p => p.v != null);
+  if (pts.length < 2 || !pts[0].v) return null;
+  return Math.round(((pts[pts.length - 1].v - pts[0].v) / pts[0].v) * 100);
+}
+
+function renderResult(rec, { keepScroll = false } = {}) {
+  const d = rec.data;
+  const scroll = keepScroll ? $('resultScroll').scrollTop : 0;
+  const range = rec.chartRange || '5y';
+  const delta = trendDelta(d, range);
+  const deltaSfx = range === '1y' ? t('sfx_1y') : range === 'all' ? t('sfx_10y') : t('delta_sfx');
+  const conf = Math.round((d.confidence || 0) * 100);
+  const monthlyLen = (d.value_trend_12mo || []).length;
+  const yearlyAll = trendSeries(d, 'all').filter(p => p.v != null).length;
+  const hasTrend = trendSeries(d, range).some(p => p.v != null) || trendSeries(d, '5y').some(p => p.v != null);
+  const origin = [d.manufacturer, d.origin_country].filter(Boolean).join(' · ');
+
+  const cv = d.condition_values || null;
+  const hasCond = !!(cv && (cv.mint_usd != null || cv.good_usd != null || cv.fair_usd != null));
+  const condSel = hasCond && rec.conditionSel && cv[rec.conditionSel + '_usd'] != null ? rec.conditionSel : null;
+  const CONDS = [['mint', t('cond_mint')], ['good', t('cond_good')], ['fair', t('cond_fair')]];
+  let headVal = d.est_value_usd, headLabel = t('market_value');
+  if (condSel) { headVal = cv[condSel + '_usd']; headLabel = `${t('value_label')}: ${CONDS.find(c => c[0] === condSel)[1]}`; }
+  if (rec.customValueUsd != null) { headVal = rec.customValueUsd; headLabel = t('your_valuation'); }
+  const statTiles = [
+    d.msrp_usd != null ? [t('launch_price'), fmtMoney(d.msrp_usd, { compact: true })] : null,
+    d.release_year ? [t('released'), String(d.release_year)] : null,
+    d.demand ? [t('demand'), esc(d.demand)] : null,
+    d.rarity ? [t('rarity'), esc(d.rarity)] : null,
+  ].filter(Boolean);
+
+  $('resultScroll').innerHTML = `
+    ${rec.sample ? `<p class="sample-note">${esc(t('sample_note'))}</p>` : ''}
+    <div class="card hero-card">
+      <img class="hero-thumb" src="${rec.thumb}" alt="Captured photo">
+      <div class="hero-body">
+        <h2>${esc(d.name)}</h2>
+        <p class="hero-brand">${esc(d.brand || '')}${d.brand && origin ? ' — ' : ''}${esc(origin)}</p>
+        <div class="chip-row">
+          ${rec.verified && rec.verified.source ? `<span class="chip chip-verified">${t('verified_chip')}</span>` : ''}
+          ${d.category ? `<span class="chip chip-accent">${esc(d.category)}</span>` : ''}
+          ${d.variant ? `<span class="chip">${esc(d.variant)}</span>` : ''}
+          ${d.origin_country ? `<span class="chip">${t('from')} ${esc(d.origin_country)}</span>` : ''}
+        </div>
+        <div class="confidence">
+          <div class="bar"><i style="width:${conf}%"></i></div>
+          <small>${conf}${t('match_conf')}${rec.verified && rec.verified.source ? ` · ${t('identity_via')} ${esc(rec.verified.source)}` : ''}</small>
+        </div>
+      </div>
+    </div>
+
+    ${statTiles.length ? `
+    <div class="stat-grid">
+      ${statTiles.map(t => `<div class="stat-tile"><span>${t[0]}</span><strong>${t[1]}</strong></div>`).join('')}
+    </div>` : ''}
+
+    ${(displayValueUsd(rec) != null || rec.asset || hasCond) ? `
+    <div class="card value-card">
+      <div class="val-label">
+        <span>${headLabel}</span>
+        ${delta != null ? `<span class="delta ${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% ${deltaSfx}</span>` : ''}
+      </div>
+      <div class="money">${fmtMoney(headVal)}</div>
+      ${rec.customValueUsd != null && d.est_value_usd != null
+        ? `<div class="value-range">${t('ai_estimate')} ${fmtMoney(d.est_value_usd)}</div>` : ''}
+      ${rec.customValueUsd == null && !condSel && d.value_low_usd != null && d.value_high_usd != null
+        ? `<div class="value-range">${t('typical_range')} ${fmtMoney(d.value_low_usd)} – ${fmtMoney(d.value_high_usd)}</div>` : ''}
+      ${hasCond ? `
+      <div class="cond-row">
+        <span class="cond-label">${t('by_condition')}</span>
+        <div class="segmented segmented-sm" id="condSeg" role="radiogroup" aria-label="Condition">
+          <button type="button" data-cond="" role="radio" aria-checked="${!condSel}">${t('as_shown')}</button>
+          ${CONDS.filter(c => cv[c[0] + '_usd'] != null).map(c =>
+            `<button type="button" data-cond="${c[0]}" role="radio" aria-checked="${condSel === c[0]}">${c[1]}</button>`).join('')}
+        </div>
+      </div>` : ''}
+      ${rec.enriching ? `<p class="muted p-hint" style="margin:12px 0 0">${t('loading_extras')}</p>` : ''}
+      ${hasTrend && d.est_value_usd != null ? `
+      <div class="chart-wrap"><canvas id="trendCanvas" aria-label="Value trend chart" role="img"></canvas></div>
+      ${(monthlyLen || yearlyAll > 5) ? `
+      <div class="trend-ranges">
+        <div class="segmented segmented-sm" id="trendRanges" role="radiogroup" aria-label="Chart range">
+          ${monthlyLen ? `<button type="button" data-tr="1y" role="radio" aria-checked="${range === '1y'}">1Y</button>` : ''}
+          <button type="button" data-tr="5y" role="radio" aria-checked="${range === '5y'}">5Y</button>
+          ${yearlyAll > 5 ? `<button type="button" data-tr="all" role="radio" aria-checked="${range === 'all'}">10Y</button>` : ''}
+        </div>
+      </div>` : ''}` : ''}
+      ${rec.asset ? `
+      <div class="own-value">
+        <label>${t('your_valuation')}
+          <input id="ownValueInput" inputmode="decimal" autocomplete="off"
+            placeholder="${settings.currency === 'INR' ? '₹' : '$'} amount"
+            value="${rec.customValueUsd != null ? Math.round(settings.currency === 'INR' ? rec.customValueUsd * fx.rate : rec.customValueUsd) : ''}">
+        </label>
+        <small>${t('own_value_hint').replace('{cur}', settings.currency)}</small>
+      </div>` : ''}
+    </div>` : ''}
+
+    <div class="card">
+      <h3>${t('about_product')}</h3>
+      <p class="desc-text">${esc(d.description)}</p>
+      ${(d.alternates && d.alternates.length) ? `
+        <div style="margin-top:12px">
+          <h3 style="margin-bottom:8px">${t('could_also_be')}</h3>
+          <div class="chip-row">${d.alternates.map(a => `<span class="chip">${esc(a.name)}</span>`).join('')}</div>
+        </div>` : ''}
+    </div>
+
+    ${(() => {
+      const rows = [];
+      if (d.model_number) rows.push({ label: t('model_number'), value: d.model_number });
+      if (rec.verified && rec.verified.code) rows.push({ label: t('barcode'), value: rec.verified.code + (rec.verified.source ? ' · ' + rec.verified.source : '') });
+      if (d.condition_estimate) rows.push({ label: t('condition_photo'), value: d.condition_estimate });
+      rows.push(...(d.specs || []));
+      return rows.length ? `
+    <div class="card">
+      <h3>${t('details')}</h3>
+      <div class="kv">
+        ${rows.map(s => `<div class="k">${esc(s.label)}</div><div class="v">${esc(s.value)}</div>`).join('')}
+      </div>
+    </div>` : '';
+    })()}
+
+    <div class="card">
+      <h3>${t('photos_corrections')}</h3>
+      <div class="photo-strip" id="photoStrip">
+        <span class="p-item"><img src="${rec.img || rec.thumb}" alt="Product photo 1"></span>
+        ${(rec.photos || []).map((p, i) => `
+          <span class="p-item"><img src="${p}" alt="Product photo ${i + 2}"><button data-rmphoto="${i}" type="button" aria-label="Remove photo ${i + 2}">✕</button></span>`).join('')}
+        ${(rec.photos || []).length < 4 ? `<button id="photoAddBtn" class="p-add" type="button" aria-label="Add more photos">+</button>` : ''}
+      </div>
+      <p class="muted p-hint">${t('photos_hint')}</p>
+      <label class="field"><span>${t('feedback_label')}</span>
+        <input id="feedbackInput" type="text" autocomplete="off" placeholder="${esc(t('feedback_ph'))}">
+      </label>
+      <button id="reanalyzeBtn" class="btn btn-primary btn-sm" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h4"/><path d="M21 16v-4h-4"/><path d="M3.5 12a8.5 8.5 0 0 1 14.9-4.5L21 10"/><path d="M20.5 12a8.5 8.5 0 0 1-14.9 4.5L3 14"/></svg>
+        ${t('reanalyse')}
+      </button>
+      ${rec.reanalyzedAt ? `<p class="muted p-hint" style="margin:9px 0 0">${t('last_reanalysed')} ${fmtDate(rec.reanalyzedAt)}</p>` : ''}
+    </div>
+
+    <div class="card">
+      <h3>${t('notes_fields')}</h3>
+      <label class="field"><span>${t('notes')}</span>
+        <textarea id="notesInput" class="notes-input" placeholder="${esc(t('notes_ph'))}">${esc(rec.notes || '')}</textarea>
+      </label>
+      <div class="kv" id="customFields">
+        ${(rec.fields || []).map((f, i) => `
+          <div class="k"><input data-fk="${i}" value="${esc(f.label)}" placeholder="Field" aria-label="Custom field name"></div>
+          <div class="v"><input data-fv="${i}" value="${esc(f.value)}" placeholder="Value" aria-label="Custom field value"></div>`).join('')}
+      </div>
+      <button id="addFieldBtn" class="add-field-btn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        ${t('add_field')}
+      </button>
+    </div>
+
+    ${(d.similar_products && d.similar_products.length) ? `
+    <div>
+      <div class="carousel-head"><h3>${t('similar')}</h3><span>${t('ai_estimates')}</span></div>
+      <div class="carousel" id="simCarousel">
+        ${d.similar_products.map((s, i) => `
+          <article class="sim-card">
+            <img class="sim-img" id="sim-img-${i}" src="${simPlaceholder(s.name)}" alt="${esc(s.name)}" loading="lazy">
+            <div class="sim-body">
+              <strong>${esc(s.name)}</strong>
+              <span class="sim-brand">${esc(s.brand || '')}</span>
+              <span class="sim-price">${fmtMoney(s.est_price_usd, { compact: true })}</span>
+              ${s.relation ? `<span class="sim-rel">${esc(s.relation)}</span>` : ''}
+            </div>
+          </article>`).join('')}
+      </div>
+    </div>` : ''}
+
+    <p class="about-note">${t('identified_on')} ${fmtDate(rec.ts)} · ${t('footer_note')}</p>
+  `;
+
+  if (hasTrend && d.est_value_usd != null) renderTrendChart(d, range);
+  const trEl = $('trendRanges');
+  if (trEl) trEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-tr]');
+    if (b) { rec.chartRange = b.dataset.tr; renderResult(rec, { keepScroll: true }); }
+  });
+  loadSimilarImages(d.similar_products || []);
+  updateAssetBtn();
+
+  // condition selector
+  const condSeg = $('condSeg');
+  if (condSeg) condSeg.addEventListener('click', e => {
+    const b = e.target.closest('[data-cond]');
+    if (!b) return;
+    rec.conditionSel = b.dataset.cond || null;
+    persistHistory();
+    renderResult(rec, { keepScroll: true });
+  });
+
+  // photos + re-analyse
+  $('photoStrip').addEventListener('click', e => {
+    const rm = e.target.closest('[data-rmphoto]');
+    if (rm) {
+      rec.photos.splice(+rm.dataset.rmphoto, 1);
+      persistHistory();
+      renderResult(rec, { keepScroll: true });
+      return;
+    }
+    if (e.target.closest('#photoAddBtn')) $('photoAddInput').click();
+  });
+  $('reanalyzeBtn').addEventListener('click', () => reanalyze(rec, $('feedbackInput').value.trim()));
+
+  const ownInput = $('ownValueInput');
+  if (ownInput) ownInput.addEventListener('change', () => {
+    const raw = ownInput.value.replace(/[^\d.]/g, '');
+    const v = raw === '' ? null : parseFloat(raw);
+    if (v == null || isNaN(v) || v < 0) rec.customValueUsd = null;
+    else rec.customValueUsd = settings.currency === 'INR' ? v / fx.rate : v;
+    persistHistory();
+    renderResult(rec, { keepScroll: true });
+  });
+
+  // notes + custom fields persistence
+  const notesEl = $('notesInput');
+  notesEl.addEventListener('input', debounce(() => { rec.notes = notesEl.value; persistHistory(); }, 400));
+  $('addFieldBtn').addEventListener('click', () => {
+    rec.fields = rec.fields || [];
+    rec.fields.push({ label: '', value: '' });
+    persistHistory();
+    renderResult(rec, { keepScroll: true });
+    const inputs = $('customFields').querySelectorAll('input[data-fk]');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+  $('customFields').addEventListener('input', debounce(e => {
+    const t = e.target;
+    if (t.dataset.fk != null) rec.fields[+t.dataset.fk].label = t.value;
+    if (t.dataset.fv != null) rec.fields[+t.dataset.fv].value = t.value;
+    persistHistory();
+  }, 400));
+
+  if (keepScroll) $('resultScroll').scrollTop = scroll;
+}
+
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+/* trend chart */
+let chartRetry = 0;
+function renderTrendChart(d, range) {
+  const canvas = $('trendCanvas');
+  if (!canvas) return;
+  if (!window.Chart) { // script may still be loading
+    if (chartRetry++ < 20) setTimeout(() => renderTrendChart(d, range), 250);
+    return;
+  }
+  chartRetry = 0;
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue('--accent').trim();
+  const line = css.getPropertyValue('--line').trim();
+  const muted = css.getPropertyValue('--muted').trim();
+  const pts = trendSeries(d, range || '5y');
+  const values = pts.map(p => p.v == null ? null : (settings.currency === 'INR' ? p.v * fx.rate : p.v));
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: pts.map(p => p.label),
+      datasets: [{
+        data: values,
+        borderColor: accent,
+        backgroundColor: hexToRgba(accent, 0.12),
+        fill: true, tension: 0.35, spanGaps: true,
+        pointRadius: pts.length > 8 ? 2 : 3.5, pointBackgroundColor: accent, borderWidth: 2.5,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          displayColors: false,
+          callbacks: { label: ctx => fmtMoneyAxis(ctx.parsed.y, false) },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: muted, font: { size: 11 } } },
+        y: { grid: { color: line }, border: { display: false },
+             ticks: { color: muted, font: { size: 11 }, maxTicksLimit: 5, callback: v => fmtMoneyAxis(v, true) } },
+      },
+    },
+  });
+}
+function fmtMoneyAxis(v, compactAlways) {
+  if (v == null) return '';
+  const inINR = settings.currency === 'INR';
+  if (inINR) {
+    const a = Math.abs(v);
+    const r = (n, d) => (Math.round(n * 10 ** d) / 10 ** d).toString();
+    if (a >= 1e7) return '₹' + r(v / 1e7, 2) + ' Cr';
+    if (a >= 1e5) return '₹' + r(v / 1e5, 2) + ' L';
+    if (compactAlways && a >= 1e3) return '₹' + r(v / 1e3, 1) + 'K';
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
+  }
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: 'USD',
+    notation: (compactAlways || v >= 100000) ? 'compact' : 'standard',
+    maximumFractionDigits: 0,
+  }).format(v);
+}
+function hexToRgba(hex, a) {
+  const m = hex.replace('#', '');
+  const full = m.length === 3 ? m.split('').map(c => c + c).join('') : m;
+  const n = parseInt(full, 16);
+  if (isNaN(n)) return `rgba(11,107,203,${a})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/* similar product images: Wikipedia thumbnails with SVG fallback */
+function simPlaceholder(name) {
+  const hues = [210, 160, 25, 275, 340, 95];
+  let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 997;
+  const hue = hues[h % hues.length];
+  const initials = String(name).split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  return 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 132">
+      <rect width="160" height="132" fill="hsl(${hue},42%,90%)"/>
+      <circle cx="80" cy="58" r="30" fill="hsl(${hue},48%,78%)"/>
+      <text x="80" y="67" font-family="sans-serif" font-size="24" font-weight="700" fill="hsl(${hue},45%,34%)" text-anchor="middle">${esc(initials)}</text>
+    </svg>`);
+}
+async function loadSimilarImages(items) {
+  await Promise.allSettled(items.map(async (s, i) => {
+    const q = s.wiki_image_query || s.name;
+    try {
+      const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=480`;
+      const r = await fetch(url);
+      const j = await r.json();
+      const pages = j.query && j.query.pages;
+      if (!pages) return;
+      const page = Object.values(pages)[0];
+      const src = page && page.thumbnail && page.thumbnail.source;
+      const el = $(`sim-img-${i}`);
+      if (src && el) el.src = src;
+    } catch { /* placeholder stays */ }
+  }));
+}
+
+/* ---------- re-analysis & extra photos ---------- */
+function fileToScaled(file, max, q) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) return reject(new Error('not an image'));
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => { const d = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, max, q); URL.revokeObjectURL(url); resolve(d); };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    im.src = url;
+  });
+}
+async function addRecordPhotos(rec, files) {
+  rec.photos = rec.photos || [];
+  const room = 4 - rec.photos.length;
+  const batch = Array.from(files).slice(0, room);
+  if (!batch.length) { toast('Photo limit reached (4 extra)'); return; }
+  let added = 0;
+  for (const f of batch) {
+    try { rec.photos.push(await fileToScaled(f, 640, 0.78)); added++; }
+    catch { /* skip unreadable file */ }
+  }
+  if (!added) { toast('Could not read those images'); return; }
+  persistHistory();
+  renderResult(rec, { keepScroll: true });
+  toast(added === 1 ? t('toast_photo_added') : `${added} ${t('toast_photos_added')}`);
+}
+async function reanalyze(rec, feedback) {
+  if (aiGate()) return;
+  const btn = $('reanalyzeBtn');
+  btn.disabled = true;
+  btn.textContent = t('reanalysing');
+  try {
+    const prev = rec.data;
+    const prompt = ANALYZE_PROMPT + `
+
+This is a RE-ANALYSIS requested by the user. Previous identification: "${prev.name}"${prev.brand ? ' by ' + prev.brand : ''}${prev.est_value_usd != null ? ', estimated at ' + Math.round(prev.est_value_usd) + ' USD' : ''}.
+${feedback ? `User feedback — authoritative, trust it over the previous result: "${feedback}".` : 'The user added more photos of the same item; use every photo.'}
+All photos show the same single item from different angles. Correct and refine the identification, specs, description and valuation accordingly.`;
+    const imgs = [rec.img || rec.thumb, ...(rec.photos || [])].slice(0, 5);
+    const parts = [
+      { type: 'text', text: prompt },
+      ...imgs.map(u => ({ type: 'image', mime_type: 'image/jpeg', data: u.split(',')[1] })),
+    ];
+    let data;
+    try { data = extractJson(await aiText(effApiKey(), parts, CORE_SCHEMA)); }
+    catch (e) {
+      if (e.message === 'empty' || e.message === 'no json' || e instanceof SyntaxError)
+        throw new Error('Could not read the re-analysis result. Please retry.');
+      throw e;
+    }
+    if (!data.identified) throw new Error('Could not identify from these photos. Try clearer shots or more detail in the feedback.');
+    rec.data = data;
+    rec.reanalyzedAt = Date.now();
+    rec.enriched = false;
+    persistHistory();
+    renderResult(rec);
+    $('resultScroll').scrollTop = 0;
+    toast(t('toast_updated'));
+    enrichRecord(rec);
+  } catch (e) {
+    toast(e.message || 'Re-analysis failed');
+    const b = $('reanalyzeBtn');
+    if (b) { b.disabled = false; b.textContent = t('reanalyse'); }
+  }
+}
+
+/* ---------- chat ---------- */
+const CHAT_SYSTEM = () => `You are Valuater's assistant: a product identification and valuation expert, like Google Lens in chat form. Help users identify products from descriptions, estimate current market and resale values, explain price trends over recent years, and compare similar products. Give amounts in USD and INR when helpful (1 USD is about ₹${fx.rate.toFixed(1)}). Be concise and friendly: short paragraphs, no markdown syntax, no headers. If a photo would improve identification, ask for one; the user can attach photos in this chat.` + langDirective();
+
+function persistChat() { chatMsgs = chatMsgs.slice(-60); save(LS.chat, chatMsgs); }
+function scrollChatToEnd() { window.scrollTo(0, document.body.scrollHeight); }
+function chatMsgHtml(m) {
+  if (m.role === 'user') {
+    return `<div class="msg user">${m.img ? `<img class="msg-photo" src="${m.img}" alt="Attached photo">` : ''}${esc(m.text)}</div>`;
+  }
+  let card = '';
+  if (m.cardId) {
+    const rec = historyItems.find(r => r.id === m.cardId);
+    if (rec) card = `
+      <button class="msg-card" data-card="${rec.id}" type="button">
+        <img src="${rec.thumb}" alt="">
+        <span class="mc-body"><strong>${esc(rec.data.name)}</strong><span>${esc(rec.data.brand || rec.data.category || '')}</span></span>
+        <span class="mc-val">${fmtMoney(displayValueUsd(rec), { compact: true })}</span>
+      </button>`;
+  }
+  return `<div class="msg bot">${esc(m.text)}${card}</div>`;
+}
+function renderChat() {
+  const box = $('chatMessages');
+  if (!box) return;
+  box.innerHTML =
+    `<div class="msg bot">${t('chat_welcome')}</div>`
+    + chatMsgs.map(chatMsgHtml).join('')
+    + (chatBusy ? `<div class="msg bot"><span class="typing"><i></i><i></i><i></i></span></div>` : '');
+}
+function updateSendBtn() { $('chatSendBtn').disabled = chatBusy; }
+function clearChatAttachment() {
+  chatAttachFull = chatAttachMid = chatAttachThumb = null;
+  $('attachPreview').hidden = true;
+  $('chatFileInput').value = '';
+}
+function handleChatFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file);
+  const im = new Image();
+  im.onload = () => {
+    chatAttachFull = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 768, 0.8);
+    chatAttachMid = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 640, 0.78);
+    chatAttachThumb = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 256, 0.75);
+    URL.revokeObjectURL(url);
+    $('attachThumb').src = chatAttachThumb;
+    $('attachPreview').hidden = false;
+    $('chatInput').focus();
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); toast('Could not read that image'); };
+  im.src = url;
+}
+async function sendChat() {
+  if (chatBusy) return;
+  const text = $('chatInput').value.trim();
+  if (!text && !chatAttachFull) return;
+  if (aiGate()) return;
+  const attFull = chatAttachFull, attMid = chatAttachMid, attThumb = chatAttachThumb;
+  chatMsgs.push({ role: 'user', text: text || 'What is this product?', img: attThumb });
+  $('chatInput').value = '';
+  clearChatAttachment();
+  chatBusy = true;
+  persistChat(); renderChat(); scrollChatToEnd(); updateSendBtn();
+  try {
+    if (attFull) {
+      const data = await recognize(effApiKey(), ANALYZE_PROMPT, attFull.split(',')[1], text);
+      if (!data.identified) throw new Error('I could not identify anything in that photo. Try a clearer, closer shot.');
+      const rec = { id: newId(), ts: Date.now(), thumb: attThumb, img: attMid, photos: [], data, notes: '', fields: [], asset: false, customValueUsd: null, fromChat: true };
+      addToHistory(rec);
+      enrichRecord(rec);
+      const val = data.est_value_usd != null
+        ? `Estimated market value: ${fmtMoney(data.est_value_usd)}.`
+        : 'I could not put a reliable market value on it.';
+      chatMsgs.push({
+        role: 'assistant',
+        text: `${data.name}${data.brand ? ' by ' + data.brand : ''} — ${Math.round((data.confidence || 0) * 100)}% match. ${val} Tap the card for the full breakdown; it is saved to your history.`,
+        cardId: rec.id,
+      });
+    } else {
+      const transcript = chatMsgs.slice(-9).map(m => (m.role === 'user' ? 'User: ' : 'Valuater: ') + m.text).join('\n');
+      const reply = await aiText(effApiKey(), [{ type: 'text', text: CHAT_SYSTEM() + '\n\nConversation so far:\n' + transcript + '\nValuater:' }], null);
+      chatMsgs.push({ role: 'assistant', text: (reply || '').trim() || 'Sorry, I could not come up with a reply. Please try again.' });
+    }
+  } catch (e) {
+    chatMsgs.push({ role: 'assistant', text: e.message || 'Something went wrong. Please try again.' });
+  } finally {
+    chatBusy = false;
+    persistChat(); renderChat(); scrollChatToEnd(); updateSendBtn();
+  }
+}
+
+/* ---------- settings bindings ---------- */
+function persistSettings() { save(LS.settings, settings); }
+
+function bindEvents() {
+  // tabs
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
+  $('avatarBtn').addEventListener('click', () => showView('settingsView'));
+
+  // currency toggles
+  document.querySelectorAll('.currency-toggle button').forEach(b =>
+    b.addEventListener('click', () => { settings.currency = b.dataset.currency; persistSettings(); applyCurrency(); }));
+  document.querySelectorAll('[data-set-currency]').forEach(b =>
+    b.addEventListener('click', () => { settings.currency = b.dataset.setCurrency; persistSettings(); applyCurrency(); }));
+
+  // theme
+  document.querySelectorAll('[data-set-theme]').forEach(b =>
+    b.addEventListener('click', () => { settings.theme = b.dataset.setTheme; persistSettings(); applyTheme(); }));
+
+  // camera
+  $('startCamBtn').addEventListener('click', startCamera);
+  $('retryCamBtn').addEventListener('click', () => { $('vpError').hidden = true; $('vpIdle').hidden = false; startCamera(); });
+  $('shutterBtn').addEventListener('click', capturePhoto);
+  $('flipBtn').addEventListener('click', flipCamera);
+  $('retakeBtn').addEventListener('click', retake);
+  $('identifyBtn').addEventListener('click', analyze);
+  const pickFile = () => $('fileInput').click();
+  $('uploadBtn').addEventListener('click', pickFile);
+  $('uploadBtn2').addEventListener('click', pickFile);
+  $('galleryBtn').addEventListener('click', pickFile);
+  $('fileInput').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+
+  // guest mode
+  $('skipBtn1').addEventListener('click', enterAsGuest);
+  $('skipBtn2').addEventListener('click', enterAsGuest);
+  $('signInBtn').addEventListener('click', () => { user = null; localStorage.removeItem(LS.user); showAuth(); });
+
+  // assets
+  $('saveAssetBtn').addEventListener('click', () => { if (currentRecord) toggleAsset(currentRecord); });
+  $('assetsList').addEventListener('click', e => {
+    const open = e.target.closest('[data-open]');
+    const un = e.target.closest('[data-unasset]');
+    if (open) {
+      if (selMode) {
+        const id = open.dataset.open;
+        if (selIds.has(id)) selIds.delete(id); else selIds.add(id);
+        renderAssets();
+        return;
+      }
+      const rec = historyItems.find(x => x.id === open.dataset.open);
+      if (rec) openResult(rec);
+    } else if (un) {
+      const rec = historyItems.find(x => x.id === un.dataset.unasset);
+      if (rec) { rec.asset = false; persistHistory(); renderAssets(); toast(t('toast_removed_asset')); }
+    }
+  });
+
+  // home launchers + back buttons
+  $('openScanBtn').addEventListener('click', () => showView('scanView'));
+  $('openSampleBtn').addEventListener('click', openSample);
+  $('openChatBtn').addEventListener('click', () => showView('chatView'));
+  document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showView('homeView')));
+
+  // language
+  $('langSelect').addEventListener('change', e => {
+    settings.lang = e.target.value === 'hi' ? 'hi' : 'en';
+    persistSettings();
+    applyI18n();
+  });
+
+  // chat
+  $('chatAttachBtn').addEventListener('click', () => $('chatFileInput').click());
+  $('chatFileInput').addEventListener('change', e => handleChatFile(e.target.files[0]));
+  $('attachRemove').addEventListener('click', clearChatAttachment);
+  $('chatSendBtn').addEventListener('click', sendChat);
+  $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+  $('chatMessages').addEventListener('click', e => {
+    const card = e.target.closest('[data-card]');
+    if (card) {
+      const rec = historyItems.find(r => r.id === card.dataset.card);
+      if (rec) openResult(rec);
+    }
+  });
+
+  // assets: portfolios, select mode, bulk actions
+  $('selToggle').addEventListener('click', () => { selMode = !selMode; selIds.clear(); renderAssets(); });
+  $('assetsSearch').addEventListener('input', renderAssets);
+  $('pfChips').addEventListener('click', e => {
+    const np = e.target.closest('[data-newpf]');
+    const pc = e.target.closest('[data-pf]');
+    if (np) {
+      const name = prompt(t('portfolio_name_prompt'));
+      if (name && name.trim()) {
+        const p = { id: newId(), name: name.trim() };
+        portfolios.push(p); savePortfolios();
+        curPortfolio = p.id;
+        exitSelMode();
+      }
+      return;
+    }
+    if (pc) { curPortfolio = pc.dataset.pf; exitSelMode(); }
+  });
+  $('bulkMove').addEventListener('click', () => openPfPicker('move'));
+  $('bulkCopy').addEventListener('click', () => openPfPicker('copy'));
+  $('bulkDelete').addEventListener('click', () => {
+    const n = selIds.size;
+    historyItems.forEach(r => { if (selIds.has(r.id)) r.asset = false; });
+    persistHistory();
+    exitSelMode();
+    toast(`${n} ${t('removed_bulk')}`);
+  });
+  $('pfPickerCancel').addEventListener('click', () => { pendingBulk = null; $('pfPicker').hidden = true; });
+  $('pfPickerNew').addEventListener('click', () => {
+    const name = prompt(t('portfolio_name_prompt'));
+    if (name && name.trim()) {
+      const p = { id: newId(), name: name.trim() };
+      portfolios.push(p); savePortfolios();
+      applyBulk(p.id);
+    }
+  });
+  $('pfPickerList').addEventListener('click', e => {
+    const b = e.target.closest('[data-pick]');
+    if (b) applyBulk(b.dataset.pick);
+  });
+  $('pfRanges').addEventListener('click', e => {
+    const b = e.target.closest('[data-range]');
+    if (b) { pfRange = +b.dataset.range; renderPfChart(); }
+  });
+
+  // history smart filters
+  $('histSort').addEventListener('change', e => { histFilter.sort = e.target.value; renderHistory(); });
+  $('catChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]');
+    if (b) { histFilter.cat = b.dataset.cat; renderHistory(); }
+  });
+
+  // history
+  $('historySearch').addEventListener('input', renderHistory);
+  $('historyList').addEventListener('click', e => {
+    const open = e.target.closest('[data-open]');
+    const del = e.target.closest('[data-del]');
+    if (open) {
+      const rec = historyItems.find(x => x.id === open.dataset.open);
+      if (rec) openResult(rec);
+    } else if (del) {
+      historyItems = historyItems.filter(x => x.id !== del.dataset.del);
+      persistHistory(); renderHistory(); toast(t('toast_removed'));
+    }
+  });
+
+  // result: extra photos picker
+  $('photoAddInput').addEventListener('change', e => {
+    if (currentRecord && e.target.files.length) addRecordPhotos(currentRecord, e.target.files);
+    e.target.value = '';
+  });
+
+  // result
+  $('resultBackBtn').addEventListener('click', () => {
+    if (window.history.state && window.history.state.pl === 'result') window.history.back();
+    else closeResult();
+  });
+
+  // settings: API key
+  $('apiKeyToggle').addEventListener('click', () => {
+    const inp = $('apiKeyInput');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('apiKeyToggle').textContent = show ? 'Hide' : 'Show';
+  });
+  $('saveApiKeyBtn').addEventListener('click', () => {
+    settings.apiKey = $('apiKeyInput').value.trim();
+    persistSettings(); updateApiKeyStatus();
+    toast(settings.apiKey ? 'API key saved' : 'API key cleared');
+  });
+
+  // settings: client id
+  $('settingsSaveClientId').addEventListener('click', () => {
+    settings.clientId = $('settingsClientId').value.trim();
+    persistSettings(); gsiReady = false;
+    toast('Client ID saved. It is used on the sign-in screen.');
+  });
+  $('saveClientIdBtn').addEventListener('click', () => {
+    const v = $('clientIdInput').value.trim();
+    if (!v.endsWith('.apps.googleusercontent.com')) { toast('That does not look like a Google OAuth Client ID'); return; }
+    settings.clientId = v; persistSettings(); gsiReady = false;
+    $('settingsClientId').value = v;
+    showAuth();
+  });
+
+  // settings: data
+  $('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(historyItems, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'valuater-history.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+  $('exportCsvBtn').addEventListener('click', () => {
+    const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Portfolio', 'In assets', 'AI value (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];
+    historyItems.forEach(r => {
+      const d = r.data, dv = displayValueUsd(r);
+      rows.push([
+        d.name, d.brand, d.category, d.variant, d.model_number, d.release_year,
+        r.asset ? pfName(portfolios.find(p => p.id === recPf(r)) || portfolios[0]) : '',
+        r.asset ? 'yes' : 'no',
+        d.est_value_usd ?? '', r.customValueUsd != null ? Math.round(r.customValueUsd) : '',
+        dv != null ? Math.round(settings.currency === 'INR' ? dv * fx.rate : dv) : '',
+        d.condition_estimate ?? '', new Date(r.ts).toISOString().slice(0, 10), r.notes,
+      ]);
+    });
+    const csv = '\ufeff' + rows.map(row => row.map(cell).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'valuater-collection.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+
+  $('clearHistoryBtn').addEventListener('click', () => {
+    if (!historyItems.length) { toast('History is already empty'); return; }
+    if (confirm(t('confirm_clear'))) {
+      historyItems = historyItems.filter(r => r.asset);
+      persistHistory(); renderHistory(); toast(t('toast_cleared'));
+    }
+  });
+
+  $('signOutBtn').addEventListener('click', signOut);
+
+  // free the camera when the tab hides
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
+}
+function updateApiKeyStatus() {
+  const s = $('apiKeyStatus');
+  if (settings.apiKey) { s.textContent = 'Active'; s.className = 'pill pill-ok'; }
+  else if (CONFIG.GEMINI_API_KEY) { s.textContent = 'Site default'; s.className = 'pill pill-ok'; }
+  else { s.textContent = 'Not set'; s.className = 'pill pill-warn'; }
+}
+
+/* ---------- init ---------- */
+async function init() {
+  settings = Object.assign(settings, load(LS.settings, {}));
+  user = load(LS.user, null);
+  chatMsgs = load(LS.chat, []);
+  portfolios = load(LS_EXTRA.portfolios, null) || portfolios;
+  if (!portfolios.find(p => p.id === curPortfolio)) curPortfolio = portfolios[0].id;
+  await initStorage();
+  updateSeries();
+  const cachedFx = load(LS.fx, null);
+  if (cachedFx) fx = cachedFx;
+
+  applyTheme();
+  bindEvents();
+  applyI18n();
+  applyCurrency();
+  updateApiKeyStatus();
+  $('apiKeyInput').value = settings.apiKey || '';
+  $('settingsClientId').value = settings.clientId || '';
+  refreshFx();
+
+  if (HOSTED) {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    document.head.appendChild(s);
+  }
+  if (!user && !HOSTED) { user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' }; save(LS.user, user); }
+  if (user) enterApp(); else showAuth();
+}
+document.addEventListener('DOMContentLoaded', init);
