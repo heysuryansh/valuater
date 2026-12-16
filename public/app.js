@@ -787,10 +787,13 @@ Rules:
 - specs: 5 to 8 informative label/value pairs (materials, dimensions, launch year, key features).
 - alternates: up to 3 other products this could plausibly be, most likely first.
 - If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category accordingly, and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
-- confidence: 0..1 for the primary identification.
+- A photo cannot prove that something is an original or authentic. For artworks, signed items and collectibles, if the photo could show a print, poster, reproduction, replica or a picture of a famous work, name it as a reproduction of that work and value it as a reproduction. Call it an original only when the photo shows clear evidence, or the user's note says so. List the original among the alternates.
+- confidence: 0..1 for the primary identification. Never above 0.9 from a photo alone. Lower it when authenticity, edition or condition cannot be seen.
 Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, alternates. No markdown, no commentary.`;
 
 // Phase 1 (fast): identity + valuation only — everything needed to show a result.
+// One photo is never proof, so the figure shown stops at 90%. A barcode match may go higher.
+const confPct = (c, verified) => Math.min(verified && verified.source ? 99 : 90, Math.round((c || 0) * 100));
 const CORE_SCHEMA = { type: 'object', properties: {}, required: ['identified', 'name', 'confidence', 'description'] };
 // Phase 2 (background): the token-heavy extras that used to blow the time budget.
 const ENRICH_SCHEMA = { type: 'object', properties: {}, required: [] };
@@ -1282,7 +1285,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
   const range = rec.chartRange || '5y';
   const delta = trendDelta(d, range);
   const deltaSfx = range === '1y' ? t('sfx_1y') : range === 'all' ? t('sfx_10y') : t('delta_sfx');
-  const conf = Math.round((d.confidence || 0) * 100);
+  const conf = confPct(d.confidence, rec.verified);
   const monthlyLen = (d.value_trend_12mo || []).length;
   const yearlyAll = trendSeries(d, 'all').filter(p => p.v != null).length;
   const hasTrend = trendSeries(d, range).some(p => p.v != null) || trendSeries(d, '5y').some(p => p.v != null);
@@ -1755,7 +1758,7 @@ async function sendChat() {
         : 'I could not put a reliable market value on it.';
       chatMsgs.push({
         role: 'assistant',
-        text: `${data.name}${data.brand ? ' by ' + data.brand : ''} — ${Math.round((data.confidence || 0) * 100)}% match. ${val} Tap the card for the full breakdown; it is saved to your history.`,
+        text: `${data.name}${data.brand ? ' by ' + data.brand : ''} — ${confPct(data.confidence)}% match. ${val} Tap the card for the full breakdown; it is saved to your history.`,
         cardId: rec.id,
       });
     } else {
