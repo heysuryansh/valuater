@@ -27,7 +27,7 @@ const PROXY_PATH = '/.netlify/functions/gemini';
 /* Hosts that run the serverless proxy and are registered for Google Sign-In.
    Anywhere else (GitHub Pages, a local file server) the app stands alone:
    no sign-in, and scans use the visitor's own Gemini key, kept in this browser. */
-const HOSTED = /(^|\.)netlify\.app$|(^|\.)valuater\.app$|(^|\.)vercel\.app$/.test(location.hostname);
+const HOSTED = /(^|\.)netlify\.app$|(^|\.)valuater\.app$/.test(location.hostname);
 
 /* ---------- constants ---------- */
 const LS = {
