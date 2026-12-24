@@ -100,6 +100,11 @@
             <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
         </div>
+        <div id="marketBlock" hidden>
+          <div class="carousel-head"><h3 data-i18n="mk_title">Collectible cards</h3><span id="marketWhen"></span></div>
+          <div class="carousel" id="marketRow"></div>
+          <p class="mk-note" data-i18n="mk_note">TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.</p>
+        </div>
         <div id="recentBlock" hidden>
           <div class="sec-head"><h3 data-i18n="recent">Recent scans</h3><button class="link-btn" data-view-link="historyView" type="button" data-i18n="see_all">See all</button></div>
           <ul id="recentList" class="history-list"></ul>
@@ -342,6 +347,16 @@
             <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></span>
             <span class="set-text"><strong data-i18n="export_csv">Export assets</strong><span class="muted">CSV</span></span>
           </button>
+          <button id="importRecordsBtn" class="set-row" type="button">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M5 20h14"/></svg></span>
+            <span class="set-text"><strong data-i18n="import_records">Import price records</strong><span class="muted" data-i18n="import_records_sub">CSV with title or artist, price, and optionally currency and year. Stays in this browser.</span></span>
+            <span class="muted" id="recordsCount"></span>
+          </button>
+          <button id="removeRecordsBtn" class="set-row" type="button" hidden>
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></span>
+            <span class="set-text"><strong data-i18n="remove_records">Remove price records</strong></span>
+          </button>
+          <input id="recordsInput" type="file" accept=".csv,text/csv,text/plain" hidden>
           <button id="clearHistoryBtn" class="set-row set-danger" type="button">
             <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
             <span class="set-text"><strong data-i18n="clear_history">Clear history</strong><span class="muted" data-i18n="clear_msg">Scans saved to My Assets are kept.</span></span>
@@ -432,6 +447,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </div>
+<script src="market.js?v=__BUILD__"></script>
 <script src="app.js?v=__BUILD__"></script>
 </body>
 </html>

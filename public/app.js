@@ -131,7 +131,7 @@ const I18N = {
     theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
     data_section: 'Your data', export_history: 'Export history', clear_history: 'Clear history',
     sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
-    about_note: 'Valuater v2.8 · Values and trends are AI estimates, not financial advice. No account: history, keys and preferences stay in this browser.',
+    about_note: 'Valuater v2.9 · Values and trends are AI estimates, not financial advice. No account: history, keys and preferences stay in this browser.',
     save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
     by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
@@ -146,6 +146,16 @@ const I18N = {
     notes_fields: 'Your notes & fields', notes: 'Notes', notes_ph: 'Condition, where you saw it, asking price\u2026',
     add_field: 'Add a field',
     own_value_hint: 'Amount in {cur}. Shown in My Assets and in lists. Clear it to go back to the AI estimate.',
+    ev_title: 'Market evidence', ev_checking: 'Checking sources…', ev_own: 'Your records',
+    ev_none: 'No public price record matched this item. The range above is an AI estimate.',
+    ev_context: 'These records are context about the maker, not prices for this exact item. The range above is an AI estimate.',
+    ev_ambiguous: 'More than one printing matches this card, so no single price is set. Open a row to see which one is yours.',
+    ev_match: 'Market price for this card', ev_range: 'Matching records', ev_use: 'Use as my value', ev_used: 'Value set from market evidence',
+    ev_failed: 'Could not reach:', ev_lookup: 'Look up this artist',
+    mk_title: 'Collectible cards', mk_updated: 'Market prices, updated', mk_note: 'TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.',
+    import_records: 'Import price records', import_records_sub: 'CSV with title or artist, price, and optionally currency and year. Stays in this browser.',
+    remove_records: 'Remove price records', records_none: 'No price records to remove', records_removed: 'Price records removed',
+    records_added: 'price records ready', records_bad: 'That CSV needs a price column and a title or artist column',
     similar: 'Similar items', ai_estimates: 'AI estimates',
     launch_price: 'Launch price', released: 'Released', demand: 'Demand', rarity: 'Rarity',
     from: 'From', match_conf: '% match confidence', identity_via: 'identity via', identified_on: 'Identified on',
@@ -241,7 +251,7 @@ const I18N = {
     theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
     data_section: 'आपका डेटा', export_history: 'इतिहास निर्यात करें', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
     sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    about_note: 'Valuater v2.8 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास और प्राथमिकताएँ इसी ब्राउज़र में रहती हैं।',
+    about_note: 'Valuater v2.9 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास और प्राथमिकताएँ इसी ब्राउज़र में रहती हैं।',
     save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
     by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
@@ -256,6 +266,16 @@ const I18N = {
     notes_fields: '\u0906\u092a\u0915\u0947 \u0928\u094b\u091f\u094d\u0938 \u0914\u0930 \u095e\u0940\u0932\u094d\u0921', notes: '\u0928\u094b\u091f\u094d\u0938', notes_ph: '\u0938\u094d\u0925\u093f\u0924\u093f, \u0915\u0939\u093e\u0901 \u0926\u0947\u0916\u093e, \u092e\u093e\u0901\u0917\u0940 \u0917\u0908 \u0915\u0940\u092e\u0924\u2026',
     add_field: '\u095e\u0940\u0932\u094d\u0921 \u091c\u094b\u0921\u093c\u0947\u0902',
     own_value_hint: '\u0930\u093e\u0936\u093f {cur} \u092e\u0947\u0902\u0964 \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0914\u0930 \u0938\u0942\u091a\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u0926\u093f\u0916\u0947\u0917\u0940\u0964 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u092a\u0930 \u0932\u094c\u091f\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0916\u093e\u0932\u0940 \u0915\u0930\u0947\u0902\u0964',
+    ev_title: 'बाज़ार के प्रमाण', ev_checking: 'स्रोत जाँच रहे हैं…', ev_own: 'आपके रिकॉर्ड',
+    ev_none: 'इस वस्तु के लिए कोई सार्वजनिक मूल्य रिकॉर्ड नहीं मिला। ऊपर की रेंज एआई अनुमान है।',
+    ev_context: 'ये रिकॉर्ड कलाकार के बारे में संदर्भ हैं, इसी वस्तु के दाम नहीं। ऊपर की रेंज एआई अनुमान है।',
+    ev_ambiguous: 'इस कार्ड की एक से ज़्यादा छपाई मिलती है, इसलिए एक दाम तय नहीं किया गया। अपनी छपाई देखने के लिए कोई पंक्ति खोलें।',
+    ev_match: 'इस कार्ड का बाज़ार मूल्य', ev_range: 'मिलते रिकॉर्ड', ev_use: 'मेरा मूल्य बनाएँ', ev_used: 'मूल्य बाज़ार के प्रमाण से लिया गया',
+    ev_failed: 'इन तक पहुँच नहीं हुई:', ev_lookup: 'इस कलाकार को खोजें',
+    mk_title: 'संग्रहणीय कार्ड', mk_updated: 'बाज़ार मूल्य, अपडेट', mk_note: 'TCGplayer के बाज़ार मूल्य, TCGdex और Scryfall से। स्रोत के लिए कार्ड पर टैप करें।',
+    import_records: 'मूल्य रिकॉर्ड आयात करें', import_records_sub: 'CSV जिसमें शीर्षक या कलाकार, मूल्य, और चाहें तो मुद्रा व वर्ष हो। इसी ब्राउज़र में रहता है।',
+    remove_records: 'मूल्य रिकॉर्ड हटाएँ', records_none: 'हटाने के लिए कोई मूल्य रिकॉर्ड नहीं', records_removed: 'मूल्य रिकॉर्ड हटा दिए गए',
+    records_added: 'मूल्य रिकॉर्ड तैयार', records_bad: 'CSV में मूल्य का कॉलम और शीर्षक या कलाकार का कॉलम चाहिए',
     similar: 'मिलती-जुलती वस्तुएँ', ai_estimates: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
     launch_price: '\u0932\u0949\u0928\u094d\u091a \u0915\u0940\u092e\u0924', released: '\u0930\u093f\u0932\u0940\u095b \u0935\u0930\u094d\u0937', demand: '\u092e\u093e\u0902\u0917', rarity: '\u0926\u0941\u0930\u094d\u0932\u092d\u0924\u093e',
     from: '\u092e\u0942\u0932:', match_conf: '% \u092e\u093f\u0932\u093e\u0928 \u0935\u093f\u0936\u094d\u0935\u093e\u0938', identity_via: '\u092a\u0939\u091a\u093e\u0928 \u0938\u094d\u0930\u094b\u0924:', identified_on: '\u092a\u0939\u091a\u093e\u0928\u093e \u0917\u092f\u093e:',
@@ -646,6 +666,7 @@ function renderHome() {
   $('ovPortfolio').textContent = fmtMoney(total, { compact: true });
   $('ovAssets').textContent = String(items.length);
   $('ovScans').textContent = String(historyItems.length);
+  renderMarket();
 }
 function enterAsGuest() {
   user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' };
@@ -941,6 +962,15 @@ const FULL_SCHEMA = {
         required: ['label', 'value'],
       },
     },
+    kind: { type: ['string', 'null'] },
+    artist: { type: ['string', 'null'] },
+    work_title: { type: ['string', 'null'] },
+    medium: { type: ['string', 'null'] },
+    art_form: { type: ['string', 'null'] },
+    card_game: { type: ['string', 'null'] },
+    card_name: { type: ['string', 'null'] },
+    card_number: { type: ['string', 'null'] },
+    card_set: { type: ['string', 'null'] },
     alternates: {
       type: 'array',
       items: {
@@ -980,10 +1010,13 @@ Rules:
 - condition_values: typical current resale value by condition {mint_usd, good_usd, fair_usd}; null when condition-based pricing is not meaningful for this item.
 - specs: 5 to 8 informative label/value pairs (materials, dimensions, launch year, key features).
 - alternates: up to 3 other products this could plausibly be, most likely first.
+- kind: "trading_card", "artwork" or "other".
+- Trading cards: card_game is "pokemon", "magic" or "yugioh" (null for any other game); card_name is only the name printed on the card; card_number is the collector number as printed (e.g. "4/102"); card_set is the set name. Null when not a trading card or not readable.
+- Artworks (paintings, drawings, prints, sculpture, photographs): artist is the artist's full name when the work is signed, labelled, named in the user's note, or recognisably theirs, otherwise null. Never guess an artist from style alone. work_title is the title if known; medium e.g. "Acrylic on canvas"; art_form is "original", "limited_edition_print", "reproduction" or "unknown". Null for anything that is not an artwork.
 - If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category "Other", and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
 - A photo cannot prove that something is an original or authentic. For artworks, signed items and collectibles, if the photo could show a print, poster, reproduction, replica or a picture of a famous work, name it as a reproduction of that work and value it as a reproduction. Call it an original only when the photo shows clear evidence, or the user's note says so. List the original among the alternates.
 - confidence: 0..1 for the primary identification. Never above 0.9 from a photo alone. Lower it when authenticity, edition or condition cannot be seen.
-Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, alternates. No markdown, no commentary.`;
+Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, kind, artist, work_title, medium, art_form, card_game, card_name, card_number, card_set, alternates. No markdown, no commentary.`;
 
 // Phase 1 (fast): identity + valuation only — everything needed to show a result.
 // One photo is never proof, so the figure shown stops at 90%. A barcode match may go higher.
@@ -1225,6 +1258,7 @@ async function analyze() {
     addToHistory(rec);
     openResult(rec);
     enrichRecord(rec);
+    gatherEvidence(rec);
   } catch (e) {
     if (stale()) return;
     // The failure stays on the photo, with the way out beside it, until the user acts.
@@ -1479,6 +1513,7 @@ function openResult(rec) {
   currentRecord = rec;
   renderResult(rec);
   $('resultView').hidden = false;
+  gatherEvidence(rec);
   try { history.pushState({ pl: 'result' }, ''); } catch {}
   $('resultScroll').scrollTop = 0;
 }
@@ -1602,6 +1637,8 @@ function renderResult(rec, { keepScroll = false } = {}) {
         <small>${t('own_value_hint').replace('{cur}', settings.currency)}</small>
       </div>` : ''}
     </div>
+
+    ${evidenceHtml(rec)}
 
     <div class="card identity">
       <h2>${esc(d.name)}</h2>
@@ -1997,6 +2034,7 @@ All photos show the same single item from different angles. Correct and refine t
     rec.data = data;
     rec.reanalyzedAt = Date.now();
     rec.enriched = false;
+    rec.evidence = null; // the item may now be something else
     persistHistory();
     renderResult(rec);
     $('resultScroll').scrollTop = 0;
@@ -2101,6 +2139,7 @@ async function sendChat() {
 }
 
 /* ---------- settings bindings ---------- */
+function updateRecordsRow() { $('recordsCount').textContent = priceRecords.length ? String(priceRecords.length) : ''; $('removeRecordsBtn').hidden = !priceRecords.length; }
 function persistSettings() { save(LS.settings, settings); }
 
 function bindEvents() {
@@ -2301,6 +2340,22 @@ function bindEvents() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
+  $('importRecordsBtn').addEventListener('click', () => $('recordsInput').click());
+  $('recordsInput').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const res = importPriceRecords(await f.text());
+    updateRecordsRow();
+    toast(res.badHeader || !res.added ? t('records_bad') : `${res.added} ${t('records_added')}`);
+  });
+  $('removeRecordsBtn').addEventListener('click', () => {
+    if (!priceRecords.length) return toast(t('records_none'));
+    const old = priceRecords;
+    priceRecords = []; save(MK.records, priceRecords); updateRecordsRow();
+    toast(t('records_removed'), { label: t('undo'), run: () => { priceRecords = old; save(MK.records, old); updateRecordsRow(); } });
+  });
+  loadPriceRecords(); updateRecordsRow();
   $('exportCsvBtn').addEventListener('click', () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Collection', 'In assets', 'AI value (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];

@@ -681,3 +681,28 @@ h1,h2,h3{font-weight:600;letter-spacing:0}
   .demo-slide svg *{stroke-dashoffset:0}
   .demo-line{display:none}
 }
+
+/* market evidence + card prices */
+#marketBlock{margin-top:22px}
+.mk-card{color:inherit;text-decoration:none}
+.mk-card .sim-img{aspect-ratio:63/88;background-size:contain;background-color:transparent}
+.mk-note{margin:0 2px;font-size:var(--t-xs);color:var(--muted)}
+.ev-card .carousel-head span{max-width:55%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-list{border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.ev-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 12px;color:inherit;text-decoration:none}
+.ev-row+.ev-row{border-top:1px solid var(--line)}
+a.ev-row:hover{background:var(--surface-2)}
+.ev-img{flex:none;width:34px;height:48px;object-fit:contain;border-radius:3px}
+.ev-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ev-body strong{font-size:var(--t-sm);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-src,.ev-sub{font-size:var(--t-xs);color:var(--muted);line-height:1.4}
+.ev-src{font-weight:600}
+.ev-price{flex:none;font-family:var(--font-display);font-weight:600;font-size:var(--t-sm);text-align:right;max-width:42%}
+.ev-sum{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:var(--t-sm)}
+.ev-use{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-md);font-weight:600;font-size:var(--t-sm)}
+.ev-note{margin:10px 2px 0;font-size:var(--t-xs);line-height:1.5;color:var(--muted)}
+.ev-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:var(--t-xs);color:var(--muted)}
+.ev-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none;font-weight:600}
+.ev-skel{height:56px;border-radius:var(--r-md);background:var(--surface-2);animation:evPulse 1.2s ease-in-out infinite alternate}
+@keyframes evPulse{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.ev-skel{animation:none}}
