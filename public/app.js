@@ -105,14 +105,14 @@ const I18N = {
     static_sub: 'Open the sample result, or add a free Gemini key to scan your own items.',
     
     static_account: 'No account. Everything stays in this browser.',
-    sample_card: 'Sample result', sample_card_sub: 'See a full result before you scan',
+    sample_card: 'See a sample result', sample_card_sub: 'A full result, before you scan',
     sample_note: 'Sample result. A saved scan of this photo with the note “museum-shop poster print, 60 x 90 cm, unframed”. Values are AI estimates, not appraisals.',
     tab_home: 'Home', tab_history: 'History', tab_assets: 'Assets', tab_settings: 'Settings',
     overview: 'Your assets', portfolio_value: 'Total value', saved_assets: 'Saved', total_scans: 'Scans',
     scan_card: 'Scan', scan_card_sub: 'Identify with your camera', chat_card: 'Ask about an item', chat_card_sub: 'Describe it or attach a photo',
     scan_title: 'Scan', chat_title: 'Ask Valuater',
-    greet_morning: 'Good morning', greet_afternoon: 'Good afternoon', greet_evening: 'Good evening', greet_late: 'Up late',
-    guest_name: 'explorer', welcome_sub: 'Point, capture and know what it\u2019s worth.',
+    
+    welcome_sub: 'Point your camera at anything you collect. See its name, its value and how the price has moved.',
     guest_sub: 'Browse freely. Sign in with Google to unlock AI scan and chat.',
     vp_idle: 'Point your camera at an item.<br>You get its name and value in seconds.',
     turn_on_camera: 'Turn on camera', upload_instead: 'Upload a photo instead', try_again: 'Try again',
@@ -120,9 +120,9 @@ const I18N = {
     scan_tip: 'Works best with one item, centred and well lit.',
     identifying: 'Scanning…', bc_verifying: 'Barcode found, checking…', reading: 'Reading the details\u2026',
     search_ph: 'Search scans\u2026',
-    history_empty: 'No scans yet.<br>Items you scan will appear here.', no_results: 'No results for',
+    history_empty: 'Items you scan will appear here.', no_results: 'No results for',
     total_portfolio: 'Total value',
-    assets_empty: 'Nothing saved yet.<br>Scan an item and tap <strong>Save to Assets</strong>.',
+    assets_empty: 'Scan an item and tap <strong>Save to Assets</strong>.',
     item_one: 'item', item_many: 'items', assets_note: 'AI estimates and your own valuations',
     
     chat_welcome: 'Hi! Describe an item, paste details or attach a photo. I will name it and estimate its value. You can also ask about prices and trends.',
@@ -183,9 +183,9 @@ const I18N = {
     assets_title: 'My Assets',
     tab_scan: 'Scan',
     scan_hero: 'Scan an item',
-    scan_hero_sub: 'Point your camera or upload a photo',
+    scan_hero_sub: 'or upload a photo',
     search_assets_ph: 'Search assets…',
-    assets_empty_pf: 'Nothing in this collection yet.',
+    assets_empty_pf: 'Save a scan here, or move assets in from another collection.',
     clear_title: 'Clear scan history?',
     clear_msg: 'Scans saved to My Assets are kept.',
     clear_ok: 'Clear history',
@@ -206,6 +206,12 @@ const I18N = {
     no_change: 'No change',
     about_same: 'About the same price',
     scan_failed: 'The scan did not work. Please try again.',
+    home_title: 'What is it worth?',
+    recent: 'Recent scans',
+    see_all: 'See all',
+    history_empty_title: 'No scans yet',
+    assets_empty_title: 'Nothing saved yet',
+    assets_empty_pf_title: 'This collection is empty',
   },
   hi: {
     no_estimate: 'इस वस्तु का मूल्य अनुमान नहीं है',
@@ -213,8 +219,8 @@ const I18N = {
     overview: 'आपकी संपत्ति', portfolio_value: 'कुल मूल्य', saved_assets: 'सहेजी गईं', total_scans: 'स्कैन',
     scan_card: '\u0938\u094d\u0915\u0948\u0928 \u0915\u0930\u0947\u0902', scan_card_sub: '\u0915\u0948\u092e\u0930\u0947 \u0938\u0947 \u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0939\u091a\u093e\u0928\u0947\u0902', chat_card: 'किसी वस्तु के बारे में पूछें', chat_card_sub: 'विवरण लिखें या फोटो जोड़ें',
     scan_title: '\u0938\u094d\u0915\u0948\u0928', chat_title: '\u0935\u0948\u0932\u094d\u092f\u0942\u090f\u091f\u0930 \u0938\u0947 \u092a\u0942\u091b\u0947\u0902',
-    greet_morning: '\u0938\u0941\u092a\u094d\u0930\u092d\u093e\u0924', greet_afternoon: '\u0928\u092e\u0938\u094d\u0924\u0947', greet_evening: '\u0936\u0941\u092d \u0938\u0902\u0927\u094d\u092f\u093e', greet_late: '\u0926\u0947\u0930 \u0930\u093e\u0924',
-    guest_name: '\u0905\u0924\u093f\u0925\u093f', welcome_sub: '\u0915\u0948\u092e\u0930\u093e \u0926\u093f\u0916\u093e\u090f\u0901, \u0915\u0948\u092a\u094d\u091a\u0930 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0938\u0939\u0940 \u0915\u0940\u092e\u0924 \u091c\u093e\u0928\u0947\u0902\u0964',
+    
+    welcome_sub: 'जो भी आप संग्रह करते हैं, उस पर कैमरा रखें। उसका नाम, कीमत और कीमत का उतार-चढ़ाव देखें।',
     guest_sub: '\u092c\u0947\u091d\u093f\u091d\u0915 \u0926\u0947\u0916\u0947\u0902\u0964 \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
     vp_idle: 'वस्तु पर कैमरा रखें।<br>कुछ ही सेकंड में नाम और कीमत मिलेगी।',
     turn_on_camera: '\u0915\u0948\u092e\u0930\u093e \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', upload_instead: '\u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902', try_again: '\u092b\u093f\u0930 \u0938\u0947 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902',
@@ -222,9 +228,9 @@ const I18N = {
     scan_tip: 'एक वस्तु, बीच में और अच्छी रोशनी में सबसे अच्छे नतीजे मिलते हैं।',
     identifying: 'स्कैन हो रहा है…', bc_verifying: '\u092c\u093e\u0930\u0915\u094b\u0921 \u092e\u093f\u0932\u093e, \u0938\u0924\u094d\u092f\u093e\u092a\u0928 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', reading: '\u0935\u093f\u0935\u0930\u0923 \u092a\u095d\u0947 \u091c\u093e \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
     search_ph: '\u0938\u094d\u0915\u0948\u0928 \u0916\u094b\u091c\u0947\u0902\u2026',
-    history_empty: 'अभी कोई स्कैन नहीं।<br>स्कैन की गई वस्तुएँ यहाँ दिखेंगी।', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
+    history_empty: 'स्कैन की गई वस्तुएँ यहाँ दिखेंगी।', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
     total_portfolio: 'कुल मूल्य',
-    assets_empty: 'अभी कुछ सहेजा नहीं गया।<br>कोई वस्तु स्कैन करें और <strong>संपत्ति में सहेजें</strong> दबाएँ।',
+    assets_empty: 'कोई वस्तु स्कैन करें और <strong>संपत्ति में सहेजें</strong> दबाएँ।',
     item_one: '\u0935\u0938\u094d\u0924\u0941', item_many: '\u0935\u0938\u094d\u0924\u0941\u090f\u0901', assets_note: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0914\u0930 \u0906\u092a\u0915\u0947 \u0905\u092a\u0928\u0947 \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928',
     
     chat_welcome: 'नमस्ते! किसी वस्तु का विवरण लिखें या फोटो जोड़ें। मैं उसे पहचानकर कीमत का अनुमान दूँगा। कीमतों और ट्रेंड पर सवाल भी पूछ सकते हैं।',
@@ -285,12 +291,12 @@ const I18N = {
     assets_title: 'मेरी संपत्ति',
     tab_scan: 'स्कैन',
     scan_hero: 'कोई वस्तु स्कैन करें',
-    scan_hero_sub: 'कैमरा दिखाएँ या फोटो अपलोड करें',
-    sample_card: 'नमूना परिणाम',
-    sample_card_sub: 'स्कैन से पहले पूरा परिणाम देखें',
+    scan_hero_sub: 'या फोटो अपलोड करें',
+    sample_card: 'नमूना परिणाम देखें',
+    sample_card_sub: 'स्कैन से पहले पूरा परिणाम',
     sample_note: 'नमूना परिणाम। इस फोटो का सहेजा हुआ स्कैन, नोट के साथ: “museum-shop poster print, 60 x 90 cm, unframed”। मूल्य एआई अनुमान हैं, मूल्यांकन नहीं।',
     search_assets_ph: 'संपत्ति खोजें…',
-    assets_empty_pf: 'इस संग्रह में अभी कुछ नहीं है।',
+    assets_empty_pf: 'यहाँ कोई स्कैन सहेजें, या दूसरे संग्रह से संपत्ति यहाँ लाएँ।',
     clear_title: 'स्कैन इतिहास साफ़ करें?',
     clear_msg: 'मेरी संपत्ति में सहेजे स्कैन बने रहेंगे।',
     clear_ok: 'इतिहास साफ़ करें',
@@ -311,6 +317,12 @@ const I18N = {
     no_change: 'कोई बदलाव नहीं',
     about_same: 'लगभग यही कीमत',
     scan_failed: 'स्कैन नहीं हो पाया। कृपया फिर कोशिश करें।',
+    home_title: 'इसकी कीमत क्या है?',
+    recent: 'हाल के स्कैन',
+    see_all: 'सभी देखें',
+    history_empty_title: 'अभी कोई स्कैन नहीं',
+    assets_empty_title: 'अभी कुछ सहेजा नहीं गया',
+    assets_empty_pf_title: 'यह संग्रह खाली है',
   },
 };
 function t(k) { return (I18N[settings.lang] && I18N[settings.lang][k]) || I18N.en[k] || k; }
@@ -589,22 +601,43 @@ function enterApp() {
   showView('homeView');
 }
 function updateWelcome() {
-  const h = new Date().getHours();
-  const slot = t(h < 5 ? 'greet_late' : h < 12 ? 'greet_morning' : h < 17 ? 'greet_afternoon' : 'greet_evening');
-  if (isGuest()) {
-    $('welcomeTitle').textContent = `${slot}, ${t('guest_name')}`;
-    $('welcomeSub').textContent = t(HOSTED ? 'guest_sub' : (effApiKey() || PROXY_URL) ? 'welcome_sub' : 'static_sub');
-  } else {
-    const first = (user.given || (user.name || '').split(/\s+/)[0] || '').replace(/^./, c => c.toUpperCase());
-    $('welcomeTitle').textContent = first ? `${slot}, ${first}` : slot;
-    $('welcomeSub').textContent = t('welcome_sub');
-  }
+  const guestLocked = isGuest() && HOSTED;
+  $('welcomeSub').textContent = t(guestLocked ? 'guest_sub' : (effApiKey() || PROXY_URL || HOSTED) ? 'welcome_sub' : 'static_sub');
+}
+/* One row of a scan list; History, My Assets and Home's recent scans share it. */
+const scanRowHtml = (it, value) => `
+      <button class="history-open" data-open="${it.id}" type="button">
+        <img class="history-thumb" src="${it.thumb}" alt="">
+        <span class="history-body">
+          <strong>${esc(it.data.name)}</strong>
+          <span>${esc(it.data.brand || normCat(it.data.category))}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
+        </span>
+        <span class="history-value">${value}</span>
+      </button>`;
+/* Items for Home's demo loop: line drawings and example estimates (USD), shown in the user's currency. */
+const DEMO_ITEMS = [
+  { name: 'Casio F-91W', usd: 20, art: '<rect x="44" y="10" width="32" height="24" rx="4"/><rect x="44" y="86" width="32" height="24" rx="4"/><rect x="32" y="34" width="56" height="52" rx="13"/><rect x="43" y="47" width="34" height="19" rx="3"/><path d="M47 75h11M65 75h8"/>' },
+  { name: 'Framed art print', usd: 45, art: '<rect x="14" y="22" width="92" height="76" rx="3"/><rect x="25" y="33" width="70" height="54"/><path d="M25 79l19-21 13 13 10-9 28 25"/><circle cx="78" cy="48" r="6"/>' },
+  { name: 'Nike Air Force 1', usd: 110, art: '<path d="M12 84h94a5 5 0 0 0 3-9c-8-7-22-8-33-16L64 44c-3 7-13 9-19 4l-7-6-24 7c-3 11-3 23-2 35z"/><path d="M12 73h96"/><path d="M56 54l7 6M64 47l7 6"/>' },
+  { name: 'Holo trading card', usd: 300, art: '<rect x="32" y="12" width="56" height="96" rx="7"/><rect x="41" y="22" width="38" height="36" rx="3"/><path d="M60 29l3.4 7 7.6 1-5.5 5.4 1.3 7.6-6.8-3.6-6.8 3.6 1.3-7.6L49 37l7.6-1z"/><path d="M41 69h38M41 79h38M41 89h23"/>' },
+];
+function renderDemo() {
+  $('homeDemo').innerHTML = DEMO_ITEMS.map(it => `
+    <span class="demo-slide">
+      <svg viewBox="0 0 120 120">${it.art.replace(/<(rect|path|circle) /g, '<$1 pathLength="1" ')}</svg>
+      <span class="demo-chip">${esc(it.name)} <b>≈ ${fmtMoney(it.usd)}</b></span>
+    </span>`).join('') + '<span class="demo-line"></span>';
 }
 function renderHome() {
   if (!$('ovPortfolio')) return;
+  if ($('homeDemo').dataset.cur !== settings.currency) { renderDemo(); $('homeDemo').dataset.cur = settings.currency; }
   const items = assetItems();
   const total = items.reduce((sum, r) => sum + (displayValueUsd(r) || 0), 0);
-  $('ovBlock').hidden = !items.length; // nothing to total yet: show the actions only
+  // Home fills with the user's own scans as they arrive; a first visit shows the actions only
+  const recent = historyItems.slice(0, 3);
+  $('recentBlock').hidden = !recent.length;
+  $('recentList').innerHTML = recent.map(it => `<li class="history-item">${scanRowHtml(it, displayValueUsd(it) != null ? fmtMoney(displayValueUsd(it), { compact: true }) : '')}</li>`).join('');
+  $('ovBlock').hidden = !items.length;
   $('ovPortfolio').textContent = fmtMoney(total, { compact: true });
   $('ovAssets').textContent = String(items.length);
   $('ovScans').textContent = String(historyItems.length);
@@ -1263,7 +1296,8 @@ function renderAssets() {
   const hereAssets = assetItems().some(r => recPf(r) === curPortfolio);
   chips.hidden = !anyAssets && portfolios.length < 2;
   $('totalCard').hidden = $('assetsSearchWrap').hidden = $('selToggle').hidden = !hereAssets;
-  $('assetsEmpty').querySelector('p').innerHTML = t(anyAssets ? 'assets_empty_pf' : 'assets_empty');
+  $('assetsEmptyTitle').textContent = t(anyAssets ? 'assets_empty_pf_title' : 'assets_empty_title');
+  $('assetsEmptyText').innerHTML = t(anyAssets ? 'assets_empty_pf' : 'assets_empty');
   const q = ($('assetsSearch') && $('assetsSearch').value || '').trim().toLowerCase();
   const items = assetItems().filter(r => recPf(r) === curPortfolio).filter(r => {
     if (!q) return true;
@@ -2119,6 +2153,12 @@ function bindEvents() {
   $('openChatBtn').addEventListener('click', () => showView('chatView'));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showView('homeView')));
   document.querySelectorAll('[data-go-scan]').forEach(b => b.addEventListener('click', () => showView('scanView')));
+  document.querySelectorAll('[data-view-link]').forEach(b => b.addEventListener('click', () => showView(b.dataset.viewLink)));
+  $('recentList').addEventListener('click', e => {
+    const open = e.target.closest('[data-open]');
+    const rec = open && historyItems.find(x => x.id === open.dataset.open);
+    if (rec) openResult(rec);
+  });
   $('scanAnotherBtn').addEventListener('click', () => leaveResult(() => showView('scanView')));
   $('newChatBtn').addEventListener('click', () => {
     const old = chatMsgs;

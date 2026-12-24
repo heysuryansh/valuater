@@ -78,29 +78,34 @@
     <main class="main">
       <!-- ============ HOME ============ -->
       <section id="homeView" class="view">
-        <div class="welcome">
-          <h2 id="welcomeTitle">Welcome</h2>
-          <p id="welcomeSub">Point, capture and know what it's worth.</p>
-        </div>
+        <h2 class="home-title" data-i18n="home_title">What is it worth?</h2>
+        <p class="home-sub" id="welcomeSub">Point your camera at anything you collect. See its name, its value and how the price has moved.</p>
+        <!-- The viewfinder is the product, so it is the page: one frame, one shutter -->
         <button id="openScanBtn" class="scan-hero" type="button">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>
-          <span><strong data-i18n="scan_hero">Scan an item</strong><small data-i18n="scan_hero_sub">Point your camera or upload a photo</small></span>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <!-- A looping demo of the product itself: an item is drawn, scanned, then valued -->
+          <span class="demo" id="homeDemo" aria-hidden="true"></span>
+          <span class="scan-hero-cta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg><span data-i18n="scan_hero">Scan an item</span></span>
+          <small data-i18n="scan_hero_sub">or upload a photo</small>
         </button>
-        <div class="launch-grid">
-          <button id="openChatBtn" class="launch-card" type="button">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.6 0-3-.4-4.3-1.1L3 20l1.1-5.2A8.4 8.4 0 0 1 3 10.5 8.5 8.5 0 0 1 11.5 2h1A8.5 8.5 0 0 1 21 10.5z"/></svg>
-            <strong data-i18n="chat_card">Ask about an item</strong>
-            <span data-i18n="chat_card_sub">Describe it or attach a photo</span>
+        <div class="home-links">
+          <button id="openChatBtn" class="home-link" type="button">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.6 0-3-.4-4.3-1.1L3 20l1.1-5.2A8.4 8.4 0 0 1 3 10.5 8.5 8.5 0 0 1 11.5 2h1A8.5 8.5 0 0 1 21 10.5z"/></svg>
+            <span><strong data-i18n="chat_card">Ask about an item</strong><small data-i18n="chat_card_sub">Describe it or attach a photo</small></span>
+            <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
-          <button id="openSampleBtn" class="launch-card" type="button">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.5"/></svg>
-            <strong data-i18n="sample_card">Sample result</strong>
-            <span data-i18n="sample_card_sub">See a full result before you scan</span>
+          <button id="openSampleBtn" class="home-link" type="button">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.5"/></svg>
+            <span><strong data-i18n="sample_card">See a sample result</strong><small data-i18n="sample_card_sub">A full result, before you scan</small></span>
+            <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
+        </div>
+        <div id="recentBlock" hidden>
+          <div class="sec-head"><h3 data-i18n="recent">Recent scans</h3><button class="link-btn" data-view-link="historyView" type="button" data-i18n="see_all">See all</button></div>
+          <ul id="recentList" class="history-list"></ul>
         </div>
         <div id="ovBlock" hidden>
-          <h3 class="ov-title" data-i18n="overview">Your assets</h3>
+          <div class="sec-head"><h3 data-i18n="overview">Your assets</h3><button class="link-btn" data-view-link="assetsView" type="button" data-i18n="see_all">See all</button></div>
           <div class="ov-grid">
             <div class="ov-card"><span data-i18n="portfolio_value">Total value</span><strong id="ovPortfolio">—</strong></div>
             <div class="ov-card"><span data-i18n="saved_assets">Saved</span><strong id="ovAssets">0</strong></div>
@@ -177,8 +182,9 @@
         <div class="cat-chips" id="catChips" role="radiogroup" aria-label="Category"></div>
         <ul id="historyList" class="history-list"></ul>
         <div id="historyEmpty" class="empty-state" hidden>
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
-          <p data-i18n-html="history_empty">No scans yet.<br>Items you scan will appear here.</p>
+          <span class="empty-ic" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg></span>
+          <h3 data-i18n="history_empty_title">No scans yet</h3>
+          <p data-i18n="history_empty">Items you scan will appear here.</p>
           <button class="btn btn-primary" data-go-scan type="button" data-i18n="scan_hero">Scan an item</button>
         </div>
       </section>
@@ -217,8 +223,9 @@
         </label>
         <ul id="assetsList" class="history-list"></ul>
         <div id="assetsEmpty" class="empty-state" hidden>
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-          <p data-i18n-html="assets_empty">Nothing saved yet.<br>Scan an item and tap <strong>Save to Assets</strong>.</p>
+          <span class="empty-ic" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></span>
+          <h3 id="assetsEmptyTitle">Nothing saved yet</h3>
+          <p id="assetsEmptyText">Scan an item and tap <strong>Save to Assets</strong>.</p>
           <button class="btn btn-primary" data-go-scan type="button" data-i18n="scan_hero">Scan an item</button>
         </div>
       </section>
@@ -334,11 +341,11 @@
 
     <nav class="tabbar" aria-label="Main navigation">
       <button class="tab active" data-view="homeView" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 8.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V8.5"/></svg>
+        <i aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 8.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V8.5"/></svg></i>
         <span data-i18n="tab_home">Home</span>
       </button>
       <button class="tab" data-view="historyView" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <i aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><polyline points="12 7 12 12 15.5 14"/></svg></i>
         <span data-i18n="tab_history">History</span>
       </button>
       <button class="tab tab-scan" data-view="scanView" type="button">
@@ -346,11 +353,11 @@
         <span data-i18n="tab_scan">Scan</span>
       </button>
       <button class="tab" data-view="assetsView" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg>
+        <i aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg></i>
         <span data-i18n="tab_assets">Assets</span>
       </button>
       <button class="tab" data-view="settingsView" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+        <i aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg></i>
         <span data-i18n="tab_settings">Settings</span>
       </button>
     </nav>
