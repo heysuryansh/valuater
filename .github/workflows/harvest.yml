@@ -1,0 +1,35 @@
+name: harvest
+# Collects sale headlines from the GDELT Project's open news index onto the data-raw branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [evidence]
+    paths: [scripts/harvest-news.mjs, .github/workflows/harvest.yml]
+permissions:
+  contents: write
+concurrency: harvest
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Harvest, saving to the data-raw branch every ten minutes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/raw && cd /tmp/raw
+          if git -C "$GITHUB_WORKSPACE" ls-remote --exit-code origin data-raw >/dev/null 2>&1; then
+            git clone -q --depth 1 -b data-raw "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" . 
+          else
+            git init -q -b data-raw && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node "$GITHUB_WORKSPACE/scripts/harvest-news.mjs" 2017 "$(date -u +%Y)" /tmp/raw/news-raw.json > /tmp/raw/harvest.log 2>&1 &
+          pid=$!
+          save() { git add -A && git diff --cached --quiet || { git commit -qm "Harvest progress" && git push -q -f origin data-raw; }; }
+          n=0
+          while kill -0 $pid 2>/dev/null; do sleep 60; n=$((n+1)); if [ $n -le 5 ] || [ $((n % 10)) = 0 ]; then save || true; fi; done
+          save
+          tail -5 /tmp/raw/harvest.log
