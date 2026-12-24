@@ -47,6 +47,8 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 
 ## What leaves your browser
 
+The app carries the same list on its own [privacy page](https://heysuryansh.github.io/valuater/privacy.html), linked from Scan and Settings.
+
 - **The photo you scan and your questions** go to Google's Gemini API, through a function on Vercel that adds the key and stores nothing.
 - **A barcode number**, when one is found, goes to open product databases.
 - **Names of similar items** go to Wikipedia, Wikimedia Commons and Openverse to fetch a photo. An item with no photo is left out.

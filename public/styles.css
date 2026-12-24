@@ -706,3 +706,21 @@ a.ev-row:hover{background:var(--surface-2)}
 .ev-skel{height:56px;border-radius:var(--r-md);background:var(--surface-2);animation:evPulse 1.2s ease-in-out infinite alternate}
 @keyframes evPulse{to{opacity:.45}}
 @media (prefers-reduced-motion:reduce){.ev-skel{animation:none}}
+
+/* privacy note on Scan, tappable alternates */
+.scan-privacy{margin-top:6px;font-size:var(--t-xs)}
+.scan-privacy a{color:inherit;text-decoration:underline;display:inline-block;padding:13px 0;margin:-13px 0}
+a.set-row{color:inherit;text-decoration:none}
+.chip-btn{min-height:44px;padding:0 14px;font-size:var(--t-sm);color:var(--text);cursor:pointer}
+.chip-btn:disabled{opacity:.55;cursor:default}
+.chip-btn.is-busy{opacity:1;border-color:var(--text)}
+.alt-hint{margin:8px 0 0;font-size:var(--t-xs);color:var(--muted)}
+.privacy-page{max-width:680px;margin:0 auto;padding:24px 20px 64px;line-height:1.6}
+.privacy-page h1{font-size:var(--t-2xl);letter-spacing:-.6px;margin:18px 0 6px}
+.privacy-page h2{font-size:var(--t-lg);margin:28px 0 8px}
+.privacy-page p,.privacy-page li{font-size:var(--t-md);color:var(--text)}
+.privacy-page ul{padding-left:20px;margin:0}
+.privacy-page li{margin:8px 0}
+.privacy-page a{color:inherit}
+.privacy-page .back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none}
+.privacy-page .muted{color:var(--muted);font-size:var(--t-sm)}

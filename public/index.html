@@ -172,6 +172,7 @@
         </div>
 
         <p class="scan-tip" data-i18n="scan_tip">Works best with one item, centred and well lit.</p>
+        <p class="scan-tip scan-privacy" data-i18n-html="scan_privacy">Your photo is sent to Google Gemini to identify it. <a href="privacy.html">What leaves your browser</a></p>
         <input id="fileInput" type="file" accept="image/*" hidden>
         <canvas id="workCanvas" hidden></canvas>
       </section>
@@ -368,6 +369,14 @@
             <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
             <span class="set-text"><strong data-i18n="clear_history">Clear history</strong><span class="muted" data-i18n="clear_msg">Scans saved to My Assets are kept.</span></span>
           </button>
+        </div>
+
+        <div class="set-group">
+          <a class="set-row" href="privacy.html">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <span class="set-text"><strong data-i18n="privacy_row">Privacy</strong><span class="muted" data-i18n="privacy_row_sub">What stays in this browser and what leaves it</span></span>
+            <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
         </div>
 
         <div class="about">

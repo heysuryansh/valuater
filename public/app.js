@@ -104,7 +104,7 @@ const I18N = {
     no_estimate: 'No value estimate for this item',
     static_sub: 'Open the sample result, or add a free Gemini key to scan your own items.',
     
-    static_account: 'No account. Everything stays in this browser.',
+    static_account: 'No account. Your history and settings stay in this browser.',
     sample_card: 'See a sample result', sample_card_sub: 'A full result, before you scan',
     sample_note: 'Sample result. A saved scan of this photo with the note “museum-shop poster print, 60 x 90 cm, unframed”. Values are AI estimates, not appraisals.',
     tab_home: 'Home', tab_history: 'History', tab_assets: 'Assets', tab_settings: 'Settings',
@@ -118,6 +118,9 @@ const I18N = {
     turn_on_camera: 'Turn on camera', upload_instead: 'Upload a photo instead', try_again: 'Try again',
     retake: 'Retake', 
     scan_tip: 'Works best with one item, centred and well lit.',
+    scan_privacy: 'Your photo is sent to Google Gemini to identify it. <a href="privacy.html">What leaves your browser</a>',
+    privacy_row: 'Privacy', privacy_row_sub: 'What stays in this browser and what leaves it',
+    alt_hint: 'Tap one to value the scan as that item instead.', alt_changed: 'Valued as',
     identifying: 'Scanning…', bc_verifying: 'Barcode found, checking…', reading: 'Reading the details\u2026',
     search_ph: 'Search scans\u2026',
     history_empty: 'Items you scan will appear here.', no_results: 'No results for',
@@ -131,7 +134,7 @@ const I18N = {
     theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
     data_section: 'Your data', export_history: 'Export history', clear_history: 'Clear history',
     sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
-    about_note: 'Valuater v2.9 · Values and trends are AI estimates, not financial advice. No account: history, keys and preferences stay in this browser.',
+    about_note: 'Valuater v2.9 · Values and trends are AI estimates, not financial advice. No account: history, collections and settings stay in this browser. A photo you scan is sent to Google Gemini to identify it.',
     save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
     by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
@@ -238,6 +241,9 @@ const I18N = {
     turn_on_camera: '\u0915\u0948\u092e\u0930\u093e \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', upload_instead: '\u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902', try_again: '\u092b\u093f\u0930 \u0938\u0947 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902',
     retake: '\u0926\u094b\u092c\u093e\u0930\u093e \u0932\u0947\u0902', 
     scan_tip: 'एक वस्तु, बीच में और अच्छी रोशनी में सबसे अच्छे नतीजे मिलते हैं।',
+    scan_privacy: 'आपकी फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है। <a href="privacy.html">ब्राउज़र से क्या बाहर जाता है</a>',
+    privacy_row: 'गोपनीयता', privacy_row_sub: 'क्या इस ब्राउज़र में रहता है और क्या बाहर जाता है',
+    alt_hint: 'किसी एक पर टैप करें, स्कैन का मूल्य उस वस्तु के रूप में लगेगा।', alt_changed: 'अब इस रूप में मूल्यांकन:',
     identifying: 'स्कैन हो रहा है…', bc_verifying: '\u092c\u093e\u0930\u0915\u094b\u0921 \u092e\u093f\u0932\u093e, \u0938\u0924\u094d\u092f\u093e\u092a\u0928 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', reading: '\u0935\u093f\u0935\u0930\u0923 \u092a\u095d\u0947 \u091c\u093e \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
     search_ph: '\u0938\u094d\u0915\u0948\u0928 \u0916\u094b\u091c\u0947\u0902\u2026',
     history_empty: 'स्कैन की गई वस्तुएँ यहाँ दिखेंगी।', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
@@ -251,7 +257,7 @@ const I18N = {
     theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
     data_section: 'आपका डेटा', export_history: 'इतिहास निर्यात करें', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
     sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    about_note: 'Valuater v2.9 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास और प्राथमिकताएँ इसी ब्राउज़र में रहती हैं।',
+    about_note: 'Valuater v2.9 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास, संग्रह और सेटिंग इसी ब्राउज़र में रहते हैं। स्कैन की गई फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है।',
     save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
     by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
@@ -1686,7 +1692,8 @@ function renderResult(rec, { keepScroll = false } = {}) {
       ${(d.alternates && d.alternates.length) ? `
         <div style="margin-top:12px">
           <h3 style="margin-bottom:8px">${t('could_also_be')}</h3>
-          <div class="chip-row">${d.alternates.map(a => `<span class="chip">${esc(a.name)}</span>`).join('')}</div>
+          <div class="chip-row">${d.alternates.map(a => rec.sample ? `<span class="chip">${esc(a.name)}</span>` : `<button class="chip chip-btn" type="button" data-alt="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>
+          ${rec.sample ? '' : `<p class="alt-hint">${t('alt_hint')}</p>`}
         </div>` : ''}
     </div>
 
@@ -1794,6 +1801,11 @@ function renderResult(rec, { keepScroll = false } = {}) {
     if (e.target.closest('#photoAddBtn')) $('photoAddInput').click();
   });
   $('reanalyzeBtn').addEventListener('click', () => reanalyze(rec, $('feedbackInput').value.trim()));
+  $('resultScroll').querySelectorAll('[data-alt]').forEach(b => b.addEventListener('click', () => {
+    $('resultScroll').querySelectorAll('[data-alt]').forEach(x => { x.disabled = true; });
+    b.classList.add('is-busy');
+    reanalyze(rec, `This item is "${b.dataset.alt}", not "${rec.data.name}". Identify and value it as "${b.dataset.alt}".`, b.dataset.alt);
+  }));
 
   const ownInput = $('ownValueInput');
   if (ownInput) ownInput.addEventListener('change', () => {
@@ -2006,7 +2018,7 @@ async function addRecordPhotos(rec, files) {
   renderResult(rec, { keepScroll: true });
   toast(added === 1 ? t('toast_photo_added') : `${added} ${t('toast_photos_added')}`);
 }
-async function reanalyze(rec, feedback) {
+async function reanalyze(rec, feedback, pickedAlt) {
   if (aiGate()) return;
   const btn = $('reanalyzeBtn');
   btn.disabled = true;
@@ -2031,6 +2043,7 @@ All photos show the same single item from different angles. Correct and refine t
       throw e;
     }
     if (!data.identified) throw new Error('Could not identify from these photos. Try clearer shots or more detail in the feedback.');
+    const before = { data: prev, enriched: rec.enriched, evidence: rec.evidence, customValueUsd: rec.customValueUsd };
     rec.data = data;
     rec.reanalyzedAt = Date.now();
     rec.enriched = false;
@@ -2038,12 +2051,16 @@ All photos show the same single item from different angles. Correct and refine t
     persistHistory();
     renderResult(rec);
     $('resultScroll').scrollTop = 0;
-    toast(t('toast_updated'));
+    // picking another identity is one tap, so it can be taken back
+    if (pickedAlt) toast(`${t('alt_changed')} ${data.name}`, { label: t('undo'), run: () => { Object.assign(rec, before); persistHistory(); if (currentRecord === rec) renderResult(rec); renderHistory(); } });
+    else toast(t('toast_updated'));
     enrichRecord(rec);
+    gatherEvidence(rec);
   } catch (e) {
     toast(e.message || 'Re-analysis failed');
     const b = $('reanalyzeBtn');
     if (b) { b.disabled = false; b.textContent = t('reanalyse'); }
+    document.querySelectorAll('[data-alt]').forEach(x => { x.disabled = false; x.classList.remove('is-busy'); });
   }
 }
 

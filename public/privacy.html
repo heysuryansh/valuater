@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Privacy: what leaves your browser | Valuater</title>
+<meta name="description" content="What Valuater keeps in your browser, what it sends out when you scan, and where it goes.">
+<link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=__BUILD__">
+<script>
+  try {
+    var th = (JSON.parse(localStorage.getItem('pl_settings')) || {}).theme || 'light';
+    if (th === 'auto') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = th;
+  } catch (e) {}
+</script>
+</head>
+<body>
+<main class="privacy-page">
+  <a class="back" href="./">&larr; Back to Valuater</a>
+  <h1>What leaves your browser</h1>
+  <p class="muted">Valuater has no account, no analytics and no cookies. This page lists everything it sends out, and where.</p>
+
+  <h2>Stays in this browser</h2>
+  <ul>
+    <li>Your scan history, the photos in it, your collections, notes and your own valuations.</li>
+    <li>Your settings, and your own Gemini key if you add one.</li>
+    <li>Price records you import as CSV.</li>
+  </ul>
+  <p>Nothing here is uploaded or synced. Clearing your browser data, or <strong>Settings, Clear history</strong>, removes it.</p>
+
+  <h2>Leaves this browser when you scan or chat</h2>
+  <ul>
+    <li><strong>The photo you scan, any note you add, and your chat questions</strong> go to Google's Gemini API, which identifies the item and estimates its value. They pass through a small function on Vercel that adds the API key. That function stores nothing and keeps no log of the photo.</li>
+    <li>Google handles what it receives under its own terms for the Gemini API. Valuater has no control over that. Read <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Google's Gemini API terms</a> before scanning anything private.</li>
+    <li>If you add your own Gemini key, your photo goes from your browser straight to Google with that key.</li>
+  </ul>
+
+  <h2>Leaves this browser to look something up</h2>
+  <ul>
+    <li><strong>A barcode number</strong>, when one is read from the photo on your device, goes to Open Food Facts and Open Products Facts.</li>
+    <li><strong>Names of similar items</strong> go to Wikipedia, Wikimedia Commons and Openverse to find a photo.</li>
+    <li><strong>A trading card's name</strong> goes to TCGdex, Scryfall or YGOPRODeck for its market price.</li>
+    <li><strong>An artist's name</strong> goes to Wikidata for the artist's public record.</li>
+  </ul>
+  <p>These lookups send the name or number only. Your photo is not sent to them.</p>
+
+  <h2>Fetched without any of your data</h2>
+  <ul>
+    <li>The exchange rate, from Frankfurter.</li>
+    <li>The Inter Tight font, from Google Fonts.</li>
+    <li>Card prices shown on Home, from TCGdex and Scryfall.</li>
+  </ul>
+  <p>Like any website request, each of these services can see your IP address.</p>
+
+  <h2>Do not scan</h2>
+  <p>Documents, faces, or anything you would not send to a third party. A scan cannot be recalled once sent.</p>
+
+  <h2>Questions</h2>
+  <p>The code is open. Read it or raise an issue at <a href="https://github.com/heysuryansh/valuater" target="_blank" rel="noopener">github.com/heysuryansh/valuater</a>.</p>
+</main>
+</body>
+</html>
