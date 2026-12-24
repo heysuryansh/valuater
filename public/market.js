@@ -133,44 +133,83 @@ const artLinks = artist => [
 let priceRecords = [];
 function loadPriceRecords() { priceRecords = load(MK.records, []); }
 function parseCsv(text) {
+  // one delimiter per file: the commonest of comma, semicolon and tab in the first lines, so "12,000" survives in a semicolon file
+  const headText = text.split(/\r?\n/).slice(0, 5).join('\n').replace(/"[^"]*"/g, '');
+  const delim = [',', ';', '\t'].sort((x, y) => headText.split(y).length - headText.split(x).length)[0];
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
     else if (ch === '"') q = true;
-    else if (ch === ',' || ch === ';' || ch === '\t') { row.push(cell); cell = ''; }
+    else if (ch === delim) { row.push(cell); cell = ''; }
     else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some(c => c.trim())) rows.push(row); row = []; }
     else cell += ch;
   }
   row.push(cell); if (row.some(c => c.trim())) rows.push(row);
   return rows;
 }
+/* Column names as gallery and collection tools export them. For price, the first pattern that matches a header wins:
+   a sale price beats an asking price, which beats a valuation. Purchase cost is never read. */
 const COLS = {
-  title: /^(title|name|item|work|artwork|description)/i, maker: /^(artist|maker|brand|creator|author)/i,
-  price: /(price|value|amount|sold|hammer)/i, currency: /^(currency|cur|ccy)/i, year: /^(year|date|sold on|sale date)/i,
+  title: [/^(title|artwork|work|object|item|name|description)/i],
+  maker: [/^(artist|maker|creator|author|brand)/i],
+  price: [/(sold|sale|hammer|realis|realiz)/i, /(retail|asking|list|price)/i, /(valu|insur|amount)/i],
+  currency: [/^(currency|cur|ccy)/i],
+  year: [/^(year|date|sold on|sale date|sold date)/i],
 };
-/* Returns { added, skipped }. A price with no currency column is read in the app's display currency. */
-function importPriceRecords(text) {
-  const rows = parseCsv(text.replace(/^\uFEFF/, ''));
-  if (rows.length < 2) return { added: 0, skipped: 0 };
-  const head = rows[0].map(h => h.trim());
+const CUR_SIGNS = [[/₹|\brs\.?|\binr\b/i, 'INR'], [/€|\beur\b/i, 'EUR'], [/£|\bgbp\b/i, 'GBP'], [/\$|\busd\b/i, 'USD']];
+const findCols = head => {
   const col = {};
-  for (const [k, re] of Object.entries(COLS)) col[k] = head.findIndex(h => re.test(h));
-  if (col.price < 0 || (col.title < 0 && col.maker < 0)) return { added: 0, skipped: rows.length - 1, badHeader: true };
-  let added = 0, skipped = 0;
-  const out = [];
-  for (const r of rows.slice(1)) {
+  for (const [k, res] of Object.entries(COLS)) {
+    col[k] = -1;
+    for (const re of res) {
+      const i = head.findIndex(h => re.test(h) && !(k === 'price' && /cost|purchase|bought/i.test(h)));
+      if (i >= 0) { col[k] = i; break; }
+    }
+  }
+  return col;
+};
+/* "12,50,000", "1,250.00" and "1.250,00" all read as plain numbers. */
+function readAmount(raw) {
+  let v = String(raw || '').replace(/[^\d.,]/g, '');
+  if (/,\d{1,2}$/.test(v)) v = v.replace(/\./g, '').replace(',', '.');
+  return parseFloat(v.replace(/,/g, ''));
+}
+/* Units of each currency per 1 USD, for converting imported prices. */
+async function usdRates() {
+  const c = load(MK.eur + '_all', null);
+  if (c && Date.now() - c.ts < MK_TTL) return c.rates;
+  try {
+    const j = await mkJson('https://api.frankfurter.dev/v1/latest?base=USD');
+    if (j && j.rates) { save(MK.eur + '_all', { rates: j.rates, ts: Date.now() }); return j.rates; }
+  } catch {}
+  return c ? c.rates : {};
+}
+/* Returns { added, skipped, noRate }. A price with no currency is read in the app's display currency. */
+async function importPriceRecords(text) {
+  const rows = parseCsv(text.replace(/^\uFEFF/, ''));
+  // exports often open with a title or date line: the header is the first row with a price and a title or artist
+  let at = -1, col = null;
+  for (let i = 0; i < Math.min(rows.length, 10) && at < 0; i++) {
+    const c = findCols(rows[i].map(h => h.trim()));
+    if (c.price >= 0 && (c.title >= 0 || c.maker >= 0)) { at = i; col = c; }
+  }
+  if (at < 0) return { added: 0, skipped: Math.max(rows.length - 1, 0), badHeader: true };
+  const headCur = (CUR_SIGNS.find(([re]) => re.test(rows[at][col.price])) || [])[1];
+  const rates = await usdRates();
+  let skipped = 0; const out = [], noRate = new Set();
+  for (const r of rows.slice(at + 1)) {
     const get = k => (col[k] >= 0 ? String(r[col[k]] || '').trim() : '');
-    const amount = parseFloat(get('price').replace(/[^\d.]/g, ''));
+    const amount = readAmount(get('price'));
     if (!(amount > 0) || !(get('title') || get('maker'))) { skipped++; continue; }
-    const cur = (get('currency') || (/₹|rs\.?|inr/i.test(get('price')) ? 'INR' : /\$|usd/i.test(get('price')) ? 'USD' : settings.currency)).toUpperCase();
-    const usd = cur === 'USD' ? amount : cur === 'INR' ? amount / fx.rate : null;
-    out.push({ title: get('title'), maker: get('maker'), amount, cur, usd, year: (get('year').match(/\d{4}/) || [''])[0] });
-    added++;
+    const cur = (get('currency') || (CUR_SIGNS.find(([re]) => re.test(get('price'))) || [])[1] || headCur || settings.currency).toUpperCase().slice(0, 3);
+    const usd = cur === 'USD' ? amount : cur === 'INR' ? amount / fx.rate : rates[cur] ? amount / rates[cur] : null;
+    if (usd == null) noRate.add(cur);
+    out.push({ title: get('title'), maker: get('maker'), amount, cur, usd, year: (get('year').match(/(19|20)\d{2}/) || [''])[0] });
   }
   priceRecords = out.slice(0, 5000);
   save(MK.records, priceRecords);
-  return { added: priceRecords.length, skipped };
+  return { added: priceRecords.length, skipped, noRate: [...noRate] };
 }
 function ownRecordRows(d) {
   if (!priceRecords.length) return [];

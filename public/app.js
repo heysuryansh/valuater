@@ -155,7 +155,7 @@ const I18N = {
     mk_title: 'Collectible cards', mk_updated: 'Market prices, updated', mk_note: 'TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.',
     import_records: 'Import price records', import_records_sub: 'CSV with title or artist, price, and optionally currency and year. Stays in this browser.',
     remove_records: 'Remove price records', records_none: 'No price records to remove', records_removed: 'Price records removed',
-    records_added: 'price records ready', records_bad: 'That CSV needs a price column and a title or artist column',
+    records_added: 'price records ready', records_skipped: 'rows without a price skipped', records_norate: 'no exchange rate for', records_bad: 'That CSV needs a price column and a title or artist column',
     similar: 'Similar items', ai_estimates: 'AI estimates',
     launch_price: 'Launch price', released: 'Released', demand: 'Demand', rarity: 'Rarity',
     from: 'From', match_conf: '% match confidence', identity_via: 'identity via', identified_on: 'Identified on',
@@ -275,7 +275,7 @@ const I18N = {
     mk_title: 'संग्रहणीय कार्ड', mk_updated: 'बाज़ार मूल्य, अपडेट', mk_note: 'TCGplayer के बाज़ार मूल्य, TCGdex और Scryfall से। स्रोत के लिए कार्ड पर टैप करें।',
     import_records: 'मूल्य रिकॉर्ड आयात करें', import_records_sub: 'CSV जिसमें शीर्षक या कलाकार, मूल्य, और चाहें तो मुद्रा व वर्ष हो। इसी ब्राउज़र में रहता है।',
     remove_records: 'मूल्य रिकॉर्ड हटाएँ', records_none: 'हटाने के लिए कोई मूल्य रिकॉर्ड नहीं', records_removed: 'मूल्य रिकॉर्ड हटा दिए गए',
-    records_added: 'मूल्य रिकॉर्ड तैयार', records_bad: 'CSV में मूल्य का कॉलम और शीर्षक या कलाकार का कॉलम चाहिए',
+    records_added: 'मूल्य रिकॉर्ड तैयार', records_skipped: 'बिना मूल्य की पंक्तियाँ छोड़ी गईं', records_norate: 'इस मुद्रा की विनिमय दर नहीं मिली:', records_bad: 'CSV में मूल्य का कॉलम और शीर्षक या कलाकार का कॉलम चाहिए',
     similar: 'मिलती-जुलती वस्तुएँ', ai_estimates: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
     launch_price: '\u0932\u0949\u0928\u094d\u091a \u0915\u0940\u092e\u0924', released: '\u0930\u093f\u0932\u0940\u095b \u0935\u0930\u094d\u0937', demand: '\u092e\u093e\u0902\u0917', rarity: '\u0926\u0941\u0930\u094d\u0932\u092d\u0924\u093e',
     from: '\u092e\u0942\u0932:', match_conf: '% \u092e\u093f\u0932\u093e\u0928 \u0935\u093f\u0936\u094d\u0935\u093e\u0938', identity_via: '\u092a\u0939\u091a\u093e\u0928 \u0938\u094d\u0930\u094b\u0924:', identified_on: '\u092a\u0939\u091a\u093e\u0928\u093e \u0917\u092f\u093e:',
@@ -2345,9 +2345,9 @@ function bindEvents() {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    const res = importPriceRecords(await f.text());
+    const res = await importPriceRecords(await f.text());
     updateRecordsRow();
-    toast(res.badHeader || !res.added ? t('records_bad') : `${res.added} ${t('records_added')}`);
+    toast(res.badHeader || !res.added ? t('records_bad') : [`${res.added} ${t('records_added')}`, res.skipped ? `${res.skipped} ${t('records_skipped')}` : '', res.noRate.length ? `${t('records_norate')} ${res.noRate.join(', ')}` : ''].filter(Boolean).join(' · '));
   });
   $('removeRecordsBtn').addEventListener('click', () => {
     if (!priceRecords.length) return toast(t('records_none'));
