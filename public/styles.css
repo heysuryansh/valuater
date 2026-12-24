@@ -590,9 +590,6 @@ body.sel-mode .main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 /* --- editorial system --- */
 h1,h2,h3{font-weight:600;letter-spacing:0}
 .brand-lockup h1{text-transform:uppercase;font-size:clamp(42px,12vw,72px);line-height:1}
-.brand-mark svg rect,.topbar-brand svg rect{fill:var(--pop)}
-.brand-mark svg path,.topbar-brand svg path{stroke:#222222}
-.brand-mark svg circle,.topbar-brand svg circle{fill:#222222}
 .shutter span{background:var(--pop)}
 .sample-note{margin:0 0 12px;padding:10px 14px;border-radius:var(--r-md);background:var(--surface-2);border:1px solid var(--line);font-size:var(--t-sm);line-height:1.45}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
