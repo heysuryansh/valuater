@@ -265,7 +265,7 @@
       <section id="settingsView" class="view" hidden>
         <h2 class="view-title" data-i18n="tab_settings">Settings</h2>
 
-        <div class="card account-card">
+        <div class="card account-card" id="accountCard">
           <img id="settingsAvatar" class="account-avatar" alt="" referrerpolicy="no-referrer">
           <div class="account-meta">
             <strong id="settingsName">—</strong>
@@ -275,25 +275,26 @@
           <button id="signInBtn" class="btn btn-ghost btn-sm" type="button" hidden data-i18n="sign_in_google">Sign in with Google</button>
         </div>
 
-        <div class="card">
-          <h3 data-i18n="preferences">Preferences</h3>
-          <div class="setting-row">
-            <div><strong data-i18n="currency">Currency</strong><span class="muted" id="fxNote">Live rate loading…</span></div>
+        <h3 class="set-label" data-i18n="appearance">Appearance</h3>
+        <div class="theme-tiles" role="radiogroup" aria-label="Theme">
+          <button type="button" class="theme-tile" data-set-theme="light" role="radio"><i class="tp tp-light" aria-hidden="true"></i><span data-i18n="theme_light">Light</span></button>
+          <button type="button" class="theme-tile" data-set-theme="dark" role="radio"><i class="tp tp-dark" aria-hidden="true"></i><span data-i18n="theme_dark">Dark</span></button>
+          <button type="button" class="theme-tile" data-set-theme="system" role="radio"><i class="tp tp-auto" aria-hidden="true"></i><span data-i18n="theme_auto">Auto</span></button>
+        </div>
+
+        <h3 class="set-label" data-i18n="preferences">Preferences</h3>
+        <div class="set-group">
+          <div class="set-row">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12M6 9h12M9 4c6 0 6 9 0 9H6l8 7"/></svg></span>
+            <div class="set-text"><strong data-i18n="currency">Currency</strong><span class="muted" id="fxNote">Live rate loading…</span></div>
             <div class="segmented" role="radiogroup" aria-label="Currency">
               <button type="button" data-set-currency="INR" role="radio">₹ INR</button>
               <button type="button" data-set-currency="USD" role="radio">$ USD</button>
             </div>
           </div>
-          <div class="setting-row">
-            <div><strong data-i18n="appearance">Appearance</strong><span class="muted" data-i18n="appearance_sub">Theme for the app</span></div>
-            <div class="segmented" role="radiogroup" aria-label="Theme">
-              <button type="button" data-set-theme="light" role="radio" data-i18n="theme_light">Light</button>
-              <button type="button" data-set-theme="dark" role="radio" data-i18n="theme_dark">Dark</button>
-              <button type="button" data-set-theme="system" role="radio" data-i18n="theme_auto">Auto</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div><strong data-i18n="language">Language</strong><span class="muted" data-i18n="language_sub">App and AI responses</span></div>
+          <div class="set-row">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span>
+            <div class="set-text"><strong data-i18n="language">Language</strong><span class="muted" data-i18n="language_sub">App and AI responses</span></div>
             <select id="langSelect" class="lang-select" aria-label="Language">
               <option value="en">English</option>
               <option value="hi">हिन्दी</option>
@@ -301,21 +302,26 @@
           </div>
         </div>
 
-        <div class="card" id="apiKeyCard">
-          <h3 data-i18n="key_title">Your own Gemini key</h3>
-          <p class="muted" data-i18n-html="key_help">Scans work without a key. To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.</p>
-          <label class="field">
-            <span>Gemini API key</span>
-            <span class="input-group">
-              <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
-              <button id="apiKeyToggle" class="input-affix" type="button" aria-label="Show or hide key">Show</button>
-            </span>
-          </label>
-          <div class="row-gap">
-            <button id="saveApiKeyBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="save_key">Save key</button>
+        <h3 class="set-label" data-i18n="scanning_section">Scanning</h3>
+        <details class="set-group" id="apiKeyCard">
+          <summary class="set-row">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m16 7 3 3"/></svg></span>
+            <div class="set-text"><strong data-i18n="key_title">Your own Gemini key</strong><span class="muted" data-i18n="key_sub">Scans work without one</span></div>
             <span id="apiKeyStatus" class="pill pill-neutral">Optional</span>
+            <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </summary>
+          <div class="set-body">
+            <p class="muted" data-i18n-html="key_help">To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.</p>
+            <label class="field">
+              <span>Gemini API key</span>
+              <span class="input-group">
+                <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+                <button id="apiKeyToggle" class="input-affix" type="button" aria-label="Show or hide key">Show</button>
+              </span>
+            </label>
+            <button id="saveApiKeyBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="save_key">Save key</button>
           </div>
-        </div>
+        </details>
 
         <div class="card" id="clientIdCard">
           <h3>Google Sign-In</h3>
@@ -326,16 +332,26 @@
           <button id="settingsSaveClientId" class="btn btn-ghost btn-sm" type="button">Save Client ID</button>
         </div>
 
-        <div class="card">
-          <h3 data-i18n="data_section">Data</h3>
-          <div class="row-gap">
-            <button id="exportBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="export_history">Export history (JSON)</button>
-            <button id="exportCsvBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="export_csv">Export assets (CSV)</button>
-            <button id="clearHistoryBtn" class="btn btn-danger-ghost btn-sm" type="button" data-i18n="clear_history">Clear history</button>
-          </div>
+        <h3 class="set-label" data-i18n="data_section">Your data</h3>
+        <div class="set-group">
+          <button id="exportBtn" class="set-row" type="button">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></span>
+            <span class="set-text"><strong data-i18n="export_history">Export history</strong><span class="muted">JSON</span></span>
+          </button>
+          <button id="exportCsvBtn" class="set-row" type="button">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></span>
+            <span class="set-text"><strong data-i18n="export_csv">Export assets</strong><span class="muted">CSV</span></span>
+          </button>
+          <button id="clearHistoryBtn" class="set-row set-danger" type="button">
+            <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
+            <span class="set-text"><strong data-i18n="clear_history">Clear history</strong><span class="muted" data-i18n="clear_msg">Scans saved to My Assets are kept.</span></span>
+          </button>
         </div>
 
-        <p class="about-note" data-i18n="about_note">Valuater v2.1 · Values and trends are AI estimates, not financial advice. History, keys and preferences stay in this browser only.</p>
+        <div class="about">
+          <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#FFF083"/><g fill="none" stroke="#222222" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 22v-4a4 4 0 0 1 4-4h4"/><path d="M42 14h4a4 4 0 0 1 4 4v4"/><path d="M50 42v4a4 4 0 0 1-4 4h-4"/><path d="M22 50h-4a4 4 0 0 1-4-4v-4"/><path d="M24 26l8 14 8-14" stroke-width="5"/></g></svg>
+          <p class="about-note" data-i18n="about_note">Valuater v2.8</p>
+        </div>
       </section>
     </main>
 

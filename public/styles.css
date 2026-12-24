@@ -317,11 +317,39 @@ html[data-theme="dark"] .g-btn{background:#fff;color:#1f2430;border-color:transp
 .segmented{display:flex;background:var(--surface-2);border:1px solid var(--line);border-radius:999px}
 .segmented button{padding:0 12px;border-radius:999px;font-size:var(--t-sm);font-weight:600;color:var(--muted);min-height:44px;min-width:44px;border:3px solid transparent;background-clip:padding-box}
 .segmented button[aria-checked="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
-html[data-theme="dark"] .segmented button[aria-checked="true"]{background:var(--accent);color:var(--on-accent)}
-.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;flex-wrap:wrap}
-.setting-row>div:first-child{display:flex;flex-direction:column}
-.setting-row .muted{font-size:var(--t-xs)}
-.setting-row+.setting-row{border-top:1px solid var(--line)}
+html[data-theme="dark"] .segmented button[aria-checked="true"]{background:#5E5E5E;color:#fff}
+
+/* ============ SETTINGS ============ */
+/* A label, then one surface with hairline rows. Each row: icon tile, text, control. */
+.set-label{margin:22px 4px 8px;font-size:var(--t-sm);font-weight:600;color:var(--muted)}
+.set-group{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.set-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;text-align:left;list-style:none}
+.set-row::-webkit-details-marker{display:none}
+.set-row+.set-row{border-top:1px solid var(--line)}
+.set-ic{flex:none;width:36px;height:36px;border-radius:var(--r-md);display:grid;place-items:center;background:var(--surface-2);color:var(--text)}
+.set-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.set-text strong{font-size:var(--t-md);font-weight:600}
+.set-text .muted{font-size:var(--t-sm)}
+.set-row .segmented,.set-row .lang-select{flex:none}
+.set-danger strong,.set-danger .set-ic{color:var(--danger)}
+.set-danger .set-ic{background:var(--danger-soft)}
+summary.set-row{cursor:pointer}
+summary.set-row .chev,.home-link .chev{flex:none;color:var(--muted);transition:transform .15s}
+details[open]>summary .chev{transform:rotate(90deg)}
+.set-body{padding:4px 14px 16px;border-top:1px solid var(--line)}
+.set-body p{font-size:var(--t-sm);margin:12px 0}
+/* Theme is chosen from small pictures of the app itself */
+.theme-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.theme-tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 8px 10px;border-radius:var(--r-lg);border:1.5px solid var(--line);background:var(--surface);font-size:var(--t-sm);font-weight:600;color:var(--muted)}
+.theme-tile[aria-checked="true"]{border-color:var(--accent);color:var(--text);box-shadow:inset 0 0 0 1px var(--accent)}
+.tp{position:relative;display:block;width:100%;aspect-ratio:16/11;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line)}
+.tp::before{content:"";position:absolute;left:11%;top:15%;width:44%;height:9%;border-radius:99px}
+.tp::after{content:"";position:absolute;left:11%;right:11%;bottom:13%;height:44%;border-radius:4px;background:radial-gradient(circle at 50% 52%,#FFF083 0 17%,transparent 18%),var(--tp-panel)}
+.tp-light{background:#F8F8F8;--tp-panel:#222222}.tp-light::before{background:#222222}
+.tp-dark{background:#222222;--tp-panel:#0D0D0D}.tp-dark::before{background:#ffffff}
+.tp-auto{background:linear-gradient(105deg,#F8F8F8 50%,#222222 50.5%);--tp-panel:#0D0D0D}.tp-auto::before{background:#8A8A8A}
+.about{display:flex;flex-direction:column;align-items:center;gap:10px;margin:28px 12px 8px}
+.about .about-note{margin:0}
 
 /* account */
 .account-card{display:flex;align-items:center;gap:13px}

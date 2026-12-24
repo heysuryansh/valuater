@@ -55,7 +55,7 @@ const FX_TTL = 12 * 60 * 60 * 1000; // 12h cache
 const LS_EXTRA = { portfolios: 'pl_portfolios', series: 'pl_series', cam: 'pl_cam_ok' };
 
 /* ---------- state ---------- */
-let settings = { currency: 'INR', theme: 'system', apiKey: '', clientId: '', lang: 'en' };
+let settings = { currency: 'INR', theme: 'light', apiKey: '', clientId: '', lang: 'en' }; // light unless the user picks Dark or Auto
 let user = null;
 let historyItems = [];
 let fx = { rate: FX_FALLBACK, ts: 0, live: false };
@@ -129,9 +129,9 @@ const I18N = {
     chat_ph: 'e.g. Vintage HMT Janata watch, steel dial\u2026',
     preferences: 'Preferences', currency: 'Currency', appearance: 'Appearance', appearance_sub: 'Theme for the app',
     theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
-    data_section: 'Data', export_history: 'Export history (JSON)', clear_history: 'Clear history',
+    data_section: 'Your data', export_history: 'Export history', clear_history: 'Clear history',
     sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
-    about_note: 'Valuater v2.7 · Values and trends are AI estimates, not financial advice. History, keys and preferences stay in this browser only.',
+    about_note: 'Valuater v2.8 · Values and trends are AI estimates, not financial advice. No account: history, keys and preferences stay in this browser.',
     save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
     by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
@@ -174,7 +174,7 @@ const I18N = {
     portfolio_over_time: 'Value over time', range_all: 'All',
     pf_note: 'Value is recorded once a day as your assets change. Check back tomorrow to see the line move.',
     sort_newest: 'Newest', sort_value_high: 'Highest value', sort_value_low: 'Lowest value', sort_name: 'Name A-Z',
-    export_csv: 'Export assets (CSV)', filter_all: 'All',
+    export_csv: 'Export assets', filter_all: 'All',
     sfx_1y: '\u00b7 1 yr', sfx_10y: '\u00b7 10 yr', yours_badge: 'yours',
     cam_secure: 'Camera needs a secure connection (HTTPS). Open the deployed URL of this app, then try again.',
     cam_denied: 'Camera permission was denied. Allow camera access for this site in your browser settings, then retry.',
@@ -199,7 +199,7 @@ const I18N = {
     key_active: 'Active',
     key_title: 'Your own Gemini key',
     save_key: 'Save key',
-    key_help: 'Scans work without a key. To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.',
+    key_help: 'To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.',
     trend_title: 'Price trend',
     trend_note: 'Modelled by AI, not from sales records',
     trend_flat: 'No price change modelled over this period.',
@@ -212,6 +212,8 @@ const I18N = {
     history_empty_title: 'No scans yet',
     assets_empty_title: 'Nothing saved yet',
     assets_empty_pf_title: 'This collection is empty',
+    scanning_section: 'Scanning',
+    key_sub: 'Scans work without one',
   },
   hi: {
     no_estimate: 'इस वस्तु का मूल्य अनुमान नहीं है',
@@ -237,9 +239,9 @@ const I18N = {
     chat_ph: '\u091c\u0948\u0938\u0947: \u0935\u093f\u0902\u091f\u0947\u091c HMT \u091c\u0928\u0924\u093e \u0918\u0921\u093c\u0940, \u0938\u094d\u091f\u0940\u0932 \u0921\u093e\u092f\u0932\u2026',
     preferences: '\u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915\u0924\u093e\u090f\u0901', currency: '\u092e\u0941\u0926\u094d\u0930\u093e', appearance: '\u0926\u093f\u0916\u093e\u0935\u091f', appearance_sub: '\u0910\u092a \u0915\u0940 \u0925\u0940\u092e',
     theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
-    data_section: '\u0921\u0947\u091f\u093e', export_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0928\u093f\u0930\u094d\u092f\u093e\u0924 \u0915\u0930\u0947\u0902 (JSON)', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
+    data_section: 'आपका डेटा', export_history: 'इतिहास निर्यात करें', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
     sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    about_note: 'Valuater v2.7 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। इतिहास और प्राथमिकताएँ केवल इसी ब्राउज़र में रहती हैं।',
+    about_note: 'Valuater v2.8 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास और प्राथमिकताएँ इसी ब्राउज़र में रहती हैं।',
     save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
     by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
@@ -282,7 +284,7 @@ const I18N = {
     portfolio_over_time: 'समय के साथ मूल्य', range_all: '\u092a\u0942\u0930\u093e',
     pf_note: 'संपत्ति बदलने पर मूल्य दिन में एक बार दर्ज होता है। लाइन को चलते देखने के लिए कल फिर देखें।',
     sort_newest: '\u0928\u0935\u0940\u0928\u0924\u092e', sort_value_high: '\u0938\u092c\u0938\u0947 \u092e\u0939\u0902\u0917\u093e', sort_value_low: '\u0938\u092c\u0938\u0947 \u0938\u0938\u094d\u0924\u093e', sort_name: '\u0928\u093e\u092e A-Z',
-    export_csv: 'संपत्ति निर्यात करें (CSV)', filter_all: '\u0938\u092d\u0940',
+    export_csv: 'संपत्ति निर्यात करें', filter_all: '\u0938\u092d\u0940',
     sfx_1y: '\u00b7 1 \u0935\u0930\u094d\u0937', sfx_10y: '\u00b7 10 \u0935\u0930\u094d\u0937', yours_badge: '\u0906\u092a\u0915\u093e',
     cam_secure: '\u0915\u0948\u092e\u0930\u0947 \u0915\u0947 \u0932\u093f\u090f \u0938\u0941\u0930\u0915\u094d\u0937\u093f\u0924 (HTTPS) \u0915\u0928\u0947\u0915\u094d\u0936\u0928 \u091a\u093e\u0939\u093f\u090f\u0964 \u0910\u092a \u0915\u093e \u0921\u093f\u092a\u094d\u0932\u0949\u092f \u0915\u093f\u092f\u093e \u0917\u092f\u093e URL \u0916\u094b\u0932\u0947\u0902\u0964',
     cam_denied: '\u0915\u0948\u092e\u0930\u093e \u0905\u0928\u0941\u092e\u0924\u093f \u0928\u0939\u0940\u0902 \u092e\u093f\u0932\u0940\u0964 \u092c\u094d\u0930\u093e\u0909\u095b\u0930 \u0938\u0947\u091f\u093f\u0902\u0917 \u092e\u0947\u0902 \u0905\u0928\u0941\u092e\u0924\u093f \u0926\u0947\u0915\u0930 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
@@ -310,7 +312,7 @@ const I18N = {
     key_active: 'सक्रिय',
     key_title: 'आपकी अपनी Gemini की',
     save_key: 'की सहेजें',
-    key_help: 'स्कैन बिना की के चलते हैं। अपने कोटे पर स्कैन करने के लिए <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> से मुफ़्त की चिपकाएँ। यह इसी ब्राउज़र में रहती है और केवल Google को भेजी जाती है।',
+    key_help: 'अपने कोटे पर स्कैन करने के लिए <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> से मुफ़्त की चिपकाएँ। यह इसी ब्राउज़र में रहती है और केवल Google को भेजी जाती है।',
     trend_title: 'मूल्य ट्रेंड',
     trend_note: 'एआई द्वारा अनुमानित, बिक्री रिकॉर्ड से नहीं',
     trend_flat: 'इस अवधि में कीमत में कोई बदलाव अनुमानित नहीं।',
@@ -323,6 +325,8 @@ const I18N = {
     history_empty_title: 'अभी कोई स्कैन नहीं',
     assets_empty_title: 'अभी कुछ सहेजा नहीं गया',
     assets_empty_pf_title: 'यह संग्रह खाली है',
+    scanning_section: 'स्कैनिंग',
+    key_sub: 'स्कैन इसके बिना भी चलते हैं',
   },
 };
 function t(k) { return (I18N[settings.lang] && I18N[settings.lang][k]) || I18N.en[k] || k; }
@@ -503,7 +507,7 @@ async function refreshFx() {
 }
 function updateFxNote() {
   const el = $('fxNote');
-  if (el) el.textContent = `1 USD ≈ ₹${fx.rate.toFixed(2)}${fx.live ? ' (live rate)' : ' (approx.)'}`;
+  if (el) el.textContent = `1 USD ≈ ₹${fx.rate.toFixed(2)}${fx.live ? ', live' : ', approx.'}`;
 }
 
 /* ---------- views ---------- */
@@ -592,6 +596,7 @@ function enterApp() {
   $('settingsAvatar').src = user.picture || avatarFallback(user.name);
   $('settingsName').textContent = user.name;
   $('settingsEmail').textContent = !isGuest() ? user.email : HOSTED ? 'Not signed in — AI features locked' : t('static_account');
+  $('accountCard').hidden = isGuest() && !HOSTED; // a guest on the static site has no account to show
   $('signOutBtn').hidden = isGuest();
   $('signInBtn').hidden = !isGuest() || !HOSTED;
   const showCfg = isSetupMode() && !isGuest();
@@ -668,6 +673,7 @@ function aiGate() {
     if (isSetupMode() || !HOSTED) {
       toast(HOSTED ? 'Add your Gemini API key below' : t('need_key'));
       showView('settingsView');
+      $('apiKeyCard').open = true;
       $('apiKeyInput').focus();
     } else {
       toast(t('ai_not_configured'));
