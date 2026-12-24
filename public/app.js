@@ -963,7 +963,7 @@ const ENRICH_SCHEMA = { type: 'object', properties: {}, required: [] };
 const ENRICH_PROMPT = `For the product named below, return ONLY JSON with these keys:
 - value_trend_5yr: one entry per year for the last 5 calendar years through 2026, {year, value_usd}; null before launch.
 - value_trend_12mo: 12 entries for the last 12 months, {month:"YYYY-MM", value_usd}, realistic month-to-month movement.
-- similar_products: 8 close competitors, same-line or visually similar items, most similar first, each {name, brand, est_price_usd, relation, wiki_image_query}. Each is shown with a photo, so prefer well-known items that have their own English Wikipedia article. wiki_image_query is the exact title of the English Wikipedia article that pictures the item: its own article, or else the article of its product line.
+- similar_products: 8 close competitors, same-line or visually similar items, most similar first, each {name, brand, est_price_usd, relation, wiki_image_query}. Each is shown with a photo, so prefer well-known items that have their own English Wikipedia article. wiki_image_query is the exact title of the item's own English Wikipedia article; leave it null when it has none.
 All money values are plain USD numbers. No markdown, no commentary.`;
 
 /* Robust JSON extraction: tolerates code fences or stray prose around the object */
@@ -1848,7 +1848,8 @@ const PHOTO_SOURCES = [
 ];
 /* A real photo of the wrong thing is worse than no photo, so a hit must be about this item:
    - a name with a model number (F-91W, AE-1200W) needs that number in the page title;
-   - any other name needs two of its words there (one, for a one-word name);
+   - any other name needs two matching words there, at least one from the name itself
+     (one, for a one-word name), so a general article such as "Vitreous enamel" does not stand in for a mug;
    - drawn logos (SVG) do not count as photos. */
 const words = str => String(str || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !['the', 'and', 'for', 'with', 'from', 'file', 'jpg', 'jpeg', 'png'].includes(w));
 const compact = str => String(str || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -1857,9 +1858,10 @@ function isPhotoOf(src, title, sp) {
   if (/\.svg/i.test(src)) return false;
   const models = words(nameStem(sp.name).replace(/-/g, '')).filter(w => /\p{L}/u.test(w) && /\d/.test(w));
   if (models.length) return models.every(m => compact(title).includes(m));
-  const got = words(title);
-  const shared = [...new Set(words(sp.name + ' ' + (sp.wiki_image_query || '')))].filter(w => got.some(g => g.startsWith(w) || w.startsWith(g)));
-  return shared.length >= Math.min(2, new Set(words(sp.name)).size);
+  const like = (a, b) => a.startsWith(b) || b.startsWith(a);
+  const name = words(sp.name), all = name.concat(words(sp.wiki_image_query));
+  const matched = [...new Set(words(title))].filter(g => all.some(w => like(g, w)));
+  return matched.length >= Math.min(2, new Set(name).size) && matched.some(g => name.some(w => like(g, w)));
 }
 const imageLoads = url => new Promise(resolve => {
   const im = new Image();
@@ -1891,6 +1893,12 @@ async function loadSimilarImages(items) {
     if (src) card.querySelector('.sim-img').style.backgroundImage = `url("${src}")`;
     else card.remove();
   }));
+  // one photo, one item: a second tile with the same picture says nothing new
+  const used = new Set();
+  document.querySelectorAll('#simCarousel .sim-card').forEach(card => {
+    const src = card.querySelector('.sim-img').style.backgroundImage;
+    if (used.has(src)) card.remove(); else used.add(src);
+  });
   const row = $('simCarousel');
   if (row && !row.querySelector('.sim-card')) row.closest('.sim-block').remove(); // nothing with a photo: no section
 }
