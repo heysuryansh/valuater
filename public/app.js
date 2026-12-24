@@ -963,7 +963,7 @@ const ENRICH_SCHEMA = { type: 'object', properties: {}, required: [] };
 const ENRICH_PROMPT = `For the product named below, return ONLY JSON with these keys:
 - value_trend_5yr: one entry per year for the last 5 calendar years through 2026, {year, value_usd}; null before launch.
 - value_trend_12mo: 12 entries for the last 12 months, {month:"YYYY-MM", value_usd}, realistic month-to-month movement.
-- similar_products: exactly 6 close competitors / same-line / visually similar items, each {name, brand, est_price_usd, relation, wiki_image_query}. wiki_image_query is the most likely English Wikipedia article title for that product.
+- similar_products: 8 close competitors, same-line or visually similar items, most similar first, each {name, brand, est_price_usd, relation, wiki_image_query}. Each is shown with a photo, so prefer well-known items that have their own English Wikipedia article. wiki_image_query is the exact title of the English Wikipedia article that pictures the item: its own article, or else the article of its product line.
 All money values are plain USD numbers. No markdown, no commentary.`;
 
 /* Robust JSON extraction: tolerates code fences or stray prose around the object */
@@ -1832,15 +1832,19 @@ function hexToRgba(hex, a) {
 }
 
 /* Similar items show a real photo or are not shown at all.
-   Lookup order: the Wikipedia article, then Wikimedia Commons files, for the model's suggested
-   title and then the item's name. Answers are kept for the session, so a re-render does not refetch. */
+   Sources, in order: the Wikipedia article, Wikimedia Commons files, then Openverse (open-licence
+   photos, mostly Flickr). Each is asked for the model's suggested title, the item's name, and the
+   name without its variant suffix (A158WA -> A158W). Answers are kept for the session. */
 const simImages = new Map(); // item name -> image URL, or null when none exists
 const simKey = sp => String(sp.name || '').toLowerCase();
-const WIKI_LOOKUPS = [
-  q => ['https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch=' + encodeURIComponent(q),
-        page => page.thumbnail && page.thumbnail.source],
-  q => ['https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'),
-        page => page.imageinfo && page.imageinfo[0] && /^image\/(jpeg|png|webp)$/.test(page.imageinfo[0].mime || '') && page.imageinfo[0].thumburl],
+const wikiPages = j => Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+const PHOTO_SOURCES = [
+  { url: q => 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch=' + encodeURIComponent(q),
+    hits: j => wikiPages(j).map(p => [p.title, p.thumbnail && p.thumbnail.source]) },
+  { url: q => 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'),
+    hits: j => wikiPages(j).map(p => [p.title, p.imageinfo && p.imageinfo[0] && /^image\/(jpeg|png|webp)$/.test(p.imageinfo[0].mime || '') && p.imageinfo[0].thumburl]) },
+  { url: q => 'https://api.openverse.org/v1/images/?page_size=3&q=' + encodeURIComponent(q),
+    hits: j => (j.results || []).map(p => [p.title, p.thumbnail || p.url]) },
 ];
 /* A real photo of the wrong thing is worse than no photo: the page must share a word with the
    item, and drawn logos (SVG) do not count as photos. */
@@ -1853,16 +1857,14 @@ const imageLoads = url => new Promise(resolve => {
   im.src = url;
 });
 async function findSimImage(sp) {
-  const queries = [...new Set([sp.wiki_image_query, sp.name].filter(Boolean))];
-  for (const lookup of WIKI_LOOKUPS) {
+  const stem = String(sp.name || '').replace(/([A-Za-z]*-?\d+[A-Za-z]?)[A-Za-z-]*$/, '$1'); // drop the variant suffix
+  const queries = [...new Set([sp.wiki_image_query, sp.name, stem].filter(Boolean))];
+  for (const source of PHOTO_SOURCES) {
     for (const q of queries) {
       try {
-        const [url, pick] = lookup(q);
-        const pages = (await (await fetch(url)).json()).query;
-        const hits = Object.values((pages && pages.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
-        for (const page of hits) {
-          const src = pick(page);
-          if (src && isPhotoOf(src, page.title, sp) && await imageLoads(src)) return src;
+        const hits = source.hits(await (await fetch(source.url(q))).json());
+        for (const [title, src] of hits) {
+          if (src && isPhotoOf(src, title, sp) && await imageLoads(src)) return src;
         }
       } catch { /* this source is unreachable: try the next */ }
     }

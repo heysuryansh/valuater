@@ -40,7 +40,7 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 
 - **The photo you scan and your questions** go to Google's Gemini API, through a function on Vercel that adds the key and stores nothing.
 - **A barcode number**, when one is found, goes to open product databases.
-- **Names of similar items** go to Wikipedia and Wikimedia Commons to fetch a photo. An item with no photo is left out.
+- **Names of similar items** go to Wikipedia, Wikimedia Commons and Openverse to fetch a photo. An item with no photo is left out.
 - **Nothing else.** History, collections, settings and the key are stored only in your browser. The exchange rate and the Inter Tight font are fetched without any of your data.
 
 ## Known limits
