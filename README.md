@@ -1,8 +1,10 @@
 # Valuater
 
-<a href="https://heysuryansh.github.io/valuater/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.png"><img src="docs/banner.png" alt="Valuater: scan an item and see what it is worth"></picture></a>
+<a href="https://valuater.vercel.app/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.png"><img src="docs/banner.png" alt="Valuater: scan an item and see what it is worth"></picture></a>
 
-**[Try it now →](https://heysuryansh.github.io/valuater/)** Opens in your browser, on a phone or a computer. Nothing to install and no account.
+**[Try it now →](https://valuater.vercel.app/)** Opens in your browser, on a phone or a computer. Nothing to install and no account.
+
+The same app is also at [heysuryansh.github.io/valuater](https://heysuryansh.github.io/valuater/). Scans are stored per address, so history saved on one does not appear on the other.
 
 Point your camera at a collectible, an artwork or any product. Valuater names it, estimates what it is worth today, and shows the price range, the trend, similar items and the sources behind the figure. It is a camera-first scanner in the spirit of Google Lens, built for people who collect, and for galleries that price work.
 
@@ -47,7 +49,7 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 
 ## What leaves your browser
 
-The app carries the same list on its own [privacy page](https://heysuryansh.github.io/valuater/privacy.html), linked from Scan and Settings.
+The app carries the same list on its own [privacy page](https://valuater.vercel.app/privacy.html), linked from Scan and Settings.
 
 - **The photo you scan and your questions** go to Google's Gemini API, through a function on Vercel that adds the key and stores nothing.
 - **A barcode number**, when one is found, goes to open product databases.
