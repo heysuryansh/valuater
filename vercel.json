@@ -1,4 +1,24 @@
 {
   "outputDirectory": "public",
-  "functions": { "api/gemini.js": { "maxDuration": 30 } }
+  "buildCommand": "V=$(echo \"${VERCEL_GIT_COMMIT_SHA:-$(date +%s)}\" | cut -c1-8); sed -i \"s/__BUILD__/$V/g\" public/index.html public/privacy.html",
+  "headers": [
+    {
+      "source": "/(.*)\\.(js|css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(png|svg)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    }
+  ]
 }

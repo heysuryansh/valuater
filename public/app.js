@@ -30,6 +30,19 @@ const PROXY_PATH = '/.netlify/functions/gemini';
 const HOSTED = /(^|\.)netlify\.app$|(^|\.)valuater\.app$/.test(location.hostname);
 
 /* ---------- constants ---------- */
+// Heavy scripts load when first needed, not with the page. They carry the page's own build stamp.
+const ASSET_V = ((document.currentScript && document.currentScript.src.match(/\?v=[^&]*/)) || [''])[0];
+const lazyScripts = {};
+function loadScript(name) {
+  return lazyScripts[name] || (lazyScripts[name] = new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = name + ASSET_V;
+    el.onload = resolve;
+    el.onerror = () => { delete lazyScripts[name]; el.remove(); reject(new Error('load ' + name)); };
+    document.head.appendChild(el);
+  }));
+}
+
 const LS = {
   settings: 'pl_settings',
   user: 'pl_user',
@@ -118,6 +131,7 @@ const I18N = {
     turn_on_camera: 'Turn on camera', upload_instead: 'Upload a photo instead', try_again: 'Try again',
     retake: 'Retake', 
     scan_tip: 'Works best with one item, centred and well lit.',
+    err_offline_sample: 'Could not load the sample. Check your connection.',
     scan_privacy: 'Your photo is sent to Google Gemini to identify it. <a href="privacy.html">What leaves your browser</a>',
     privacy_row: 'Privacy', privacy_row_sub: 'What stays in this browser and what leaves it',
     alt_hint: 'Tap one to value the scan as that item instead.', alt_changed: 'Valued as',
@@ -241,6 +255,7 @@ const I18N = {
     turn_on_camera: '\u0915\u0948\u092e\u0930\u093e \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', upload_instead: '\u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902', try_again: '\u092b\u093f\u0930 \u0938\u0947 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902',
     retake: '\u0926\u094b\u092c\u093e\u0930\u093e \u0932\u0947\u0902', 
     scan_tip: 'एक वस्तु, बीच में और अच्छी रोशनी में सबसे अच्छे नतीजे मिलते हैं।',
+    err_offline_sample: 'सैंपल लोड नहीं हुआ। अपना कनेक्शन जाँचें।',
     scan_privacy: 'आपकी फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है। <a href="privacy.html">ब्राउज़र से क्या बाहर जाता है</a>',
     privacy_row: 'गोपनीयता', privacy_row_sub: 'क्या इस ब्राउज़र में रहता है और क्या बाहर जाता है',
     alt_hint: 'किसी एक पर टैप करें, स्कैन का मूल्य उस वस्तु के रूप में लगेगा।', alt_changed: 'अब इस रूप में मूल्यांकन:',
@@ -683,7 +698,7 @@ function enterAsGuest() {
 /* A saved, real result so the full report can be seen without a key. */
 function openSample() {
   const s = window.VALUATER_SAMPLE;
-  if (!s) return;
+  if (!s) { loadScript('sample.js').then(openSample, () => toast(t('err_offline_sample'))); return; }
   openResult({ id: 'sample', ts: s.ts, thumb: s.thumb, img: s.img, photos: [], verified: null, data: s.data,
     notes: '', fields: [], asset: false, customValueUsd: null, enriched: true, sample: true });
 }
@@ -1412,10 +1427,11 @@ function applyBulk(targetPf) {
 /* portfolio-over-time chart from real daily snapshots */
 function renderPfChart() {
   const card = $('pfChartCard');
-  if (!card || !window.Chart) return;
+  if (!card) return;
   const series = load(LS_EXTRA.series, []);
   card.hidden = !assetItems().some(r => recPf(r) === curPortfolio);
   if (card.hidden) return;
+  if (!window.Chart) { loadScript('chart.umd.js').then(renderPfChart, () => {}); return; }
   let pts = series;
   if (pfRange > 0) {
     const cutoff = new Date(Date.now() - pfRange * 86400000).toISOString().slice(0, 10);
@@ -1841,15 +1857,13 @@ function renderResult(rec, { keepScroll = false } = {}) {
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
 /* trend chart */
-let chartRetry = 0;
 function renderTrendChart(d, range) {
   const canvas = $('trendCanvas');
   if (!canvas) return;
-  if (!window.Chart) { // script may still be loading
-    if (chartRetry++ < 20) setTimeout(() => renderTrendChart(d, range), 250);
+  if (!window.Chart) { // the chart library loads on first use
+    loadScript('chart.umd.js').then(() => { if ($('trendCanvas') === canvas) renderTrendChart(d, range); }, () => {});
     return;
   }
-  chartRetry = 0;
   const css = getComputedStyle(document.documentElement);
   const accent = css.getPropertyValue('--accent').trim();
   const line = css.getPropertyValue('--line').trim();
@@ -2444,3 +2458,7 @@ async function init() {
   if (user) enterApp(); else showAuth();
 }
 document.addEventListener('DOMContentLoaded', init);
+// Once the page is up and the browser is idle, fetch the chart library so the first result opens with its chart ready.
+window.addEventListener('load', () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => loadScript('chart.umd.js').catch(() => {}), { timeout: 4000 }));
+// The sample is fetched as soon as a finger or pointer lands on its row.
+document.addEventListener('pointerdown', e => { if (e.target.closest('#openSampleBtn')) loadScript('sample.js').catch(() => {}); }, { passive: true });

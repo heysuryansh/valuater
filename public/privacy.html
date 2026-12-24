@@ -12,7 +12,7 @@
 <script>
   try {
     var th = (JSON.parse(localStorage.getItem('pl_settings')) || {}).theme || 'light';
-    if (th === 'auto') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (th === 'system') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.dataset.theme = th;
   } catch (e) {}
 </script>
