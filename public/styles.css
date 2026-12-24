@@ -422,7 +422,7 @@ body.sel-mode .main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 }
 .carousel::-webkit-scrollbar{display:none}
 .sim-card{flex:0 0 140px;scroll-snap-align:start}
-.sim-img{width:100%;aspect-ratio:1/0.82;object-fit:cover;background:var(--surface-2);border-radius:var(--r-md)}
+.sim-img{width:100%;aspect-ratio:1/0.82;background:var(--surface-2) center/cover no-repeat;border-radius:var(--r-md)}
 .sim-body{padding:8px 2px 0}
 .sim-body strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--t-sm);line-height:1.35}
 .sim-body .sim-brand{display:block;color:var(--muted);font-size:var(--t-xs);margin-top:2px}

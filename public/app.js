@@ -1524,6 +1524,8 @@ function renderResult(rec, { keepScroll = false } = {}) {
     if (base && Math.abs(sp.est_price_usd - base) <= base * 0.01) return t('about_same');
     return '≈ ' + fmtMoney(sp.est_price_usd, { compact: true });
   };
+  // items already known to have no photo are left out; the rest wait on a neutral tile
+  const simShown = (d.similar_products || []).map((sp, i) => [sp, i]).filter(([sp]) => simImages.get(simKey(sp)) !== null);
   const sentence = str => String(str).charAt(0).toUpperCase() + String(str).slice(1);
 
   $('resultScroll').innerHTML = `
@@ -1663,13 +1665,13 @@ function renderResult(rec, { keepScroll = false } = {}) {
 
     </div>
 
-    ${(d.similar_products && d.similar_products.length) ? `
-    <div class="r-full">
+    ${simShown.length ? `
+    <div class="r-full sim-block">
       <div class="carousel-head"><h3>${t('similar')}</h3><span>${t('ai_estimates')}</span></div>
       <div class="carousel" id="simCarousel">
-        ${d.similar_products.map((sp, i) => `
-          <article class="sim-card">
-            <img class="sim-img" id="sim-img-${i}" src="${simPlaceholder(sp.name)}" alt="" loading="lazy">
+        ${simShown.map(([sp, i]) => `
+          <article class="sim-card" data-sim="${i}" data-name="${esc(sp.name)}">
+            <div class="sim-img"${simImages.get(simKey(sp)) ? ` style="background-image:url(&quot;${esc(simImages.get(simKey(sp)))}&quot;)"` : ''}></div>
             <div class="sim-body">
               <strong>${esc(sp.name)}</strong>
               <span class="sim-brand">${esc(sp.brand || '')}</span>
@@ -1829,34 +1831,52 @@ function hexToRgba(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-/* similar product images: Wikipedia thumbnails with SVG fallback */
-function simPlaceholder(name) {
-  const hues = [210, 160, 25, 275, 340, 95];
-  let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 997;
-  const hue = hues[h % hues.length];
-  const initials = String(name).split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
-  return 'data:image/svg+xml,' + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 132">
-      <rect width="160" height="132" fill="hsl(${hue},42%,90%)"/>
-      <circle cx="80" cy="58" r="30" fill="hsl(${hue},48%,78%)"/>
-      <text x="80" y="67" font-family="sans-serif" font-size="24" font-weight="700" fill="hsl(${hue},45%,34%)" text-anchor="middle">${esc(initials)}</text>
-    </svg>`);
+/* Similar items show a real photo or are not shown at all.
+   Lookup order: the Wikipedia article, then Wikimedia Commons files, for the model's suggested
+   title and then the item's name. Answers are kept for the session, so a re-render does not refetch. */
+const simImages = new Map(); // item name -> image URL, or null when none exists
+const simKey = sp => String(sp.name || '').toLowerCase();
+const WIKI_LOOKUPS = [
+  q => ['https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch=' + encodeURIComponent(q),
+        page => page.thumbnail && page.thumbnail.source],
+  q => ['https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'),
+        page => page.imageinfo && page.imageinfo[0] && /^image\/(jpeg|png|webp)$/.test(page.imageinfo[0].mime || '') && page.imageinfo[0].thumburl],
+];
+const imageLoads = url => new Promise(resolve => {
+  const im = new Image();
+  im.onload = () => resolve(im.naturalWidth > 1);
+  im.onerror = () => resolve(false);
+  im.src = url;
+});
+async function findSimImage(sp) {
+  const queries = [...new Set([sp.wiki_image_query, sp.name].filter(Boolean))];
+  for (const lookup of WIKI_LOOKUPS) {
+    for (const q of queries) {
+      try {
+        const [url, pick] = lookup(q);
+        const pages = (await (await fetch(url)).json()).query;
+        const hits = Object.values((pages && pages.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+        for (const page of hits) {
+          const src = pick(page);
+          if (src && await imageLoads(src)) return src;
+        }
+      } catch { /* this source is unreachable: try the next */ }
+    }
+  }
+  return null;
 }
 async function loadSimilarImages(items) {
-  await Promise.allSettled(items.map(async (s, i) => {
-    const q = s.wiki_image_query || s.name;
-    try {
-      const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=480`;
-      const r = await fetch(url);
-      const j = await r.json();
-      const pages = j.query && j.query.pages;
-      if (!pages) return;
-      const page = Object.values(pages)[0];
-      const src = page && page.thumbnail && page.thumbnail.source;
-      const el = $(`sim-img-${i}`);
-      if (src && el) el.src = src;
-    } catch { /* placeholder stays */ }
+  await Promise.allSettled(items.map(async (sp, i) => {
+    const key = simKey(sp);
+    if (!simImages.has(key)) simImages.set(key, await findSimImage(sp));
+    const card = document.querySelector(`.sim-card[data-sim="${i}"]`);
+    if (!card || simKey({ name: card.dataset.name }) !== key) return; // another result is on screen now
+    const src = simImages.get(key);
+    if (src) card.querySelector('.sim-img').style.backgroundImage = `url("${src}")`;
+    else card.remove();
   }));
+  const row = $('simCarousel');
+  if (row && !row.querySelector('.sim-card')) row.closest('.sim-block').remove(); // nothing with a photo: no section
 }
 
 /* ---------- re-analysis & extra photos ---------- */
