@@ -381,7 +381,26 @@ body.sel-mode .main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .history-del:hover{background:var(--danger-soft);color:var(--danger)}
 /* An empty screen is an invitation: centred in the space it has, title first, one action */
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 20px;min-height:calc(100dvh - 300px)}
-.empty-ic{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--text);margin-bottom:18px}
+/* Each empty screen plays what will fill it. History: scans arrive one by one.
+   My Assets: a scan gets bookmarked. The resting state (also used with reduced motion) is the finished picture. */
+.empty-art{position:relative;display:flex;flex-direction:column;gap:7px;width:168px;margin-bottom:22px}
+.er{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line)}
+.er b{flex:none;width:26px;height:26px;border-radius:var(--r-sm);background:var(--surface-2)}
+.er s{flex:1;height:8px;border-radius:99px;background:linear-gradient(var(--surface-2),var(--surface-2)) 0 0/100% 100%;text-decoration:none;position:relative}
+.er s::after{content:"";position:absolute;left:0;top:14px;width:55%;height:6px;border-radius:99px;background:var(--surface-2)}
+.er s{margin-bottom:12px}
+.art-history .er{animation:erArrive 5s infinite}
+.art-history .er:nth-child(2){animation-delay:.45s}
+.art-history .er:nth-child(3){animation-delay:.9s}
+.art-history .er:first-child b{background:var(--pop)}
+@keyframes erArrive{0%{opacity:0;transform:translateY(-10px) scale(.97)}9%,78%{opacity:1;transform:none}88%,100%{opacity:0;transform:none}}
+.art-assets{padding:14px 0 6px}
+.art-assets .er{animation:erLift 4s infinite}
+.art-assets svg{flex:none;fill:var(--pop);stroke:var(--text);animation:erSave 4s infinite;transform-origin:50% 60%}
+.art-assets em{position:absolute;right:4px;top:-6px;font-style:normal;font-size:var(--t-sm);font-weight:700;color:var(--text);opacity:0;animation:erPlus 4s infinite}
+@keyframes erLift{0%,26%{transform:none}32%{transform:translateY(-3px)}40%,100%{transform:none}}
+@keyframes erSave{0%,26%{fill:transparent;transform:none}32%{fill:var(--pop);transform:scale(1.35)}40%,88%{fill:var(--pop);transform:none}100%{fill:transparent;transform:none}}
+@keyframes erPlus{0%,30%{opacity:0;transform:translateY(8px)}38%,62%{opacity:1;transform:none}74%,100%{opacity:0;transform:translateY(-8px)}}
 .empty-state h3{margin:0 0 6px;font-size:var(--t-xl);letter-spacing:-.01em}
 .empty-state p{margin:0 0 20px;font-size:var(--t-base);line-height:1.5;color:var(--muted);max-width:30ch}
 .empty-state strong{color:var(--text)}
