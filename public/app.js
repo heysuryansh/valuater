@@ -52,7 +52,7 @@ const BARCODE_SOURCES = [ // keyless, CORS-enabled product databases
 ];
 const FX_FALLBACK = 88.4;           // used only if the live rate cannot be fetched
 const FX_TTL = 12 * 60 * 60 * 1000; // 12h cache
-const LS_EXTRA = { portfolios: 'pl_portfolios', series: 'pl_series' };
+const LS_EXTRA = { portfolios: 'pl_portfolios', series: 'pl_series', cam: 'pl_cam_ok' };
 
 /* ---------- state ---------- */
 let settings = { currency: 'INR', theme: 'system', apiKey: '', clientId: '', lang: 'en' };
@@ -65,6 +65,8 @@ let hasMultipleCams = false;
 let capturedFull = null;   // dataURL for analysis (1024px)
 let capturedMid = null;    // dataURL stored on the record for re-analysis (640px)
 let capturedThumb = null;  // dataURL for history lists (256px)
+let capturedFrom = null;   // 'camera' | 'file': where Retake should return to
+let scanRun = 0;           // bumps on every scan and every cancel; a stale answer is dropped
 let currentRecord = null;  // record shown in result view
 let trendChart = null;
 let gsiReady = false;
@@ -99,50 +101,52 @@ const isSetupMode = () => location.search.includes('setup');
 const I18N = {
   en: {
     need_key: 'Add a free Gemini key to scan your own items',
-    static_sub: 'Open the sample scan, or add a free Gemini key to scan your own items.',
+    no_estimate: 'No value estimate for this item',
+    static_sub: 'Open the sample result, or add a free Gemini key to scan your own items.',
+    
     static_account: 'No account. Everything stays in this browser.',
-    sample_card: 'Sample scan', sample_card_sub: 'See a full result. No key needed.',
-    sample_note: 'Sample scan. A saved result for this photo with the note \u201cmuseum-shop poster print, 60 x 90 cm, unframed\u201d. Values are AI estimates, not appraisals.',
-    tab_home: 'Home', tab_history: 'History', tab_assets: 'My Assets', tab_settings: 'Settings',
-    overview: 'Overview', portfolio_value: 'Portfolio value', saved_assets: 'Saved assets', total_scans: 'Total scans',
-    scan_card: 'Scan', scan_card_sub: 'Identify with your camera', chat_card: 'AI Chat', chat_card_sub: 'Describe or attach a photo',
+    sample_card: 'Sample result', sample_card_sub: 'See a full result before you scan',
+    sample_note: 'Sample result. A saved scan of this photo with the note “museum-shop poster print, 60 x 90 cm, unframed”. Values are AI estimates, not appraisals.',
+    tab_home: 'Home', tab_history: 'History', tab_assets: 'Assets', tab_settings: 'Settings',
+    overview: 'Your assets', portfolio_value: 'Total value', saved_assets: 'Saved', total_scans: 'Scans',
+    scan_card: 'Scan', scan_card_sub: 'Identify with your camera', chat_card: 'Ask about an item', chat_card_sub: 'Describe it or attach a photo',
     scan_title: 'Scan', chat_title: 'Ask Valuater',
     greet_morning: 'Good morning', greet_afternoon: 'Good afternoon', greet_evening: 'Good evening', greet_late: 'Up late',
     guest_name: 'explorer', welcome_sub: 'Point, capture and know what it\u2019s worth.',
     guest_sub: 'Browse freely. Sign in with Google to unlock AI scan and chat.',
-    vp_idle: 'Point your camera at a product,<br>capture, and get instant details.',
+    vp_idle: 'Point your camera at an item.<br>You get its name and value in seconds.',
     turn_on_camera: 'Turn on camera', upload_instead: 'Upload a photo instead', try_again: 'Try again',
-    retake: 'Retake', identify: 'Identify product',
-    scan_tip: 'Works best with one product, centered and well lit.',
-    identifying: 'Identifying product\u2026', bc_verifying: 'Barcode found, verifying\u2026', reading: 'Reading the details\u2026',
-    search_history: 'Search history', search_ph: 'Search scans\u2026',
-    history_empty: 'No scans yet.<br>Identified products will appear here.', no_results: 'No results for',
-    total_portfolio: 'Total portfolio value',
-    assets_empty: 'Nothing saved yet.<br>Scan a product and tap <strong>Save to Assets</strong>,<br>or ask the chat about one.',
+    retake: 'Retake', 
+    scan_tip: 'Works best with one item, centred and well lit.',
+    identifying: 'Scanning…', bc_verifying: 'Barcode found, checking…', reading: 'Reading the details\u2026',
+    search_ph: 'Search scans\u2026',
+    history_empty: 'No scans yet.<br>Items you scan will appear here.', no_results: 'No results for',
+    total_portfolio: 'Total value',
+    assets_empty: 'Nothing saved yet.<br>Scan an item and tap <strong>Save to Assets</strong>.',
     item_one: 'item', item_many: 'items', assets_note: 'AI estimates and your own valuations',
-    assets_hint: 'Save scans or chat finds here to build your portfolio.',
-    chat_welcome: 'Hi! Describe a product, paste details, or attach a photo, and I will identify it and estimate its value. You can also ask follow-up questions about prices and trends.',
+    
+    chat_welcome: 'Hi! Describe an item, paste details or attach a photo. I will name it and estimate its value. You can also ask about prices and trends.',
     chat_ph: 'e.g. Vintage HMT Janata watch, steel dial\u2026',
     preferences: 'Preferences', currency: 'Currency', appearance: 'Appearance', appearance_sub: 'Theme for the app',
     theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
     data_section: 'Data', export_history: 'Export history (JSON)', clear_history: 'Clear history',
     sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
-    about_note: 'Valuater v2.6 \u00b7 Values and trends are AI estimates, not financial advice. History, keys and preferences stay in this browser only.',
-    result: 'Result', saved: 'Saved', save_to_assets: 'Save to Assets', in_assets: 'In Assets',
+    about_note: 'Valuater v2.7 · Values and trends are AI estimates, not financial advice. History, keys and preferences stay in this browser only.',
+    save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
     by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
     typical_range: 'Typical range', ai_estimate: 'AI estimate',
-    about_product: 'About this product', could_also_be: 'Could also be', details: 'Details',
+    about_product: 'About this item', could_also_be: 'Could also be', details: 'Details',
     model_number: 'Model number', barcode: 'Barcode', condition_photo: 'Condition (from photo)',
     photos_corrections: 'Photos & corrections',
-    photos_hint: 'Add up to 4 more angles of the same item; extra photos make re-analysis sharper.',
-    feedback_label: 'Something wrong or missing? Tell the AI',
+    photos_hint: 'Add up to 4 more angles of the same item. More photos give a sharper result.',
+    feedback_label: 'Something wrong or missing? Say what',
     feedback_ph: "e.g. It's the 256 GB variant from 2022, boxed",
-    reanalyse: 'Re-analyse with AI', reanalysing: 'Re-analysing\u2026', last_reanalysed: 'Last re-analysed',
+    reanalyse: 'Scan again', reanalysing: 'Scanning again…', last_reanalysed: 'Scanned again on',
     notes_fields: 'Your notes & fields', notes: 'Notes', notes_ph: 'Condition, where you saw it, asking price\u2026',
     add_field: 'Add a field',
-    own_value_hint: 'Amount in {cur}. Shown in My Assets and lists. Clear it to revert to the AI estimate.',
-    similar: 'Similar products', ai_estimates: 'AI estimates',
+    own_value_hint: 'Amount in {cur}. Shown in My Assets and in lists. Clear it to go back to the AI estimate.',
+    similar: 'Similar items', ai_estimates: 'AI estimates',
     launch_price: 'Launch price', released: 'Released', demand: 'Demand', rarity: 'Rarity',
     from: 'From', match_conf: '% match confidence', identity_via: 'identity via', identified_on: 'Identified on',
     footer_note: 'Values are AI estimates and can differ from actual market prices.',
@@ -150,74 +154,101 @@ const I18N = {
     toast_saved_asset: 'Saved to My Assets', toast_removed_asset: 'Removed from My Assets',
     toast_removed: 'Removed from history', toast_cleared: 'History cleared',
     toast_photo_added: 'Photo added', toast_photos_added: 'photos added',
-    toast_updated: 'Result updated from your feedback', toast_signed_out: 'Signed out',
+    toast_updated: 'Result updated', toast_signed_out: 'Signed out',
     toast_guest: 'Browsing as guest. Sign in for AI scan and chat.',
-    ai_not_configured: 'AI recognition is not set up on this site yet. Please contact the site owner.',
+    ai_not_configured: 'Scanning is not set up on this site yet. Please contact the site owner.',
     err_busy: 'The AI service is busy right now. Please try again in a moment.',
-    loading_extras: 'Loading price history and similar products…',
+    loading_extras: 'Loading the price trend and similar items…',
     sign_in_ai: 'Sign in with Google to use AI features',
-    confirm_clear: 'Delete all scan history? Items saved to My Assets are kept.',
+    
     continue_google: 'Continue with Google',
     gsi_hint: 'Sign in with your Google account to continue.',
     skip_for_now: 'Skip for now',
     skip_hint: 'Skipping lets you browse everything; AI scan and chat need sign-in.',
     select: 'Select', cancel: 'Cancel', move: 'Move', copy: 'Copy', remove: 'Remove', selected: 'selected',
-    choose_portfolio: 'Choose portfolio', new_portfolio: 'New portfolio\u2026', new_portfolio_short: 'New',
-    default_portfolio: 'My Collection',
-    no_other_portfolios: 'No other portfolios yet. Create one below.',
-    portfolio_name_prompt: 'Portfolio name:',
+    choose_portfolio: 'Choose collection', new_portfolio: 'New collection…', new_portfolio_short: 'New',
+    default_portfolio: 'Main collection',
+    no_other_portfolios: 'No other collections yet. Create one below.',
+    portfolio_name_prompt: 'Name this collection',
     moved_toast: 'moved', copied_toast: 'copied', removed_bulk: 'removed from assets',
-    portfolio_over_time: 'Portfolio over time', range_all: 'All',
-    pf_note: 'Value is snapshotted daily as your collection changes. Check back tomorrow to see the line move.',
+    portfolio_over_time: 'Value over time', range_all: 'All',
+    pf_note: 'Value is recorded once a day as your assets change. Check back tomorrow to see the line move.',
     sort_newest: 'Newest', sort_value_high: 'Highest value', sort_value_low: 'Lowest value', sort_name: 'Name A-Z',
-    export_csv: 'Export collection (CSV)', filter_all: 'All',
+    export_csv: 'Export assets (CSV)', filter_all: 'All',
     sfx_1y: '\u00b7 1 yr', sfx_10y: '\u00b7 10 yr', yours_badge: 'yours',
     cam_secure: 'Camera needs a secure connection (HTTPS). Open the deployed URL of this app, then try again.',
     cam_denied: 'Camera permission was denied. Allow camera access for this site in your browser settings, then retry.',
     cam_none: 'No camera was found on this device. You can upload a photo instead.',
     cam_busy: 'The camera is in use by another app. Close it and retry.',
+    assets_title: 'My Assets',
+    tab_scan: 'Scan',
+    scan_hero: 'Scan an item',
+    scan_hero_sub: 'Point your camera or upload a photo',
+    search_assets_ph: 'Search assets…',
+    assets_empty_pf: 'Nothing in this collection yet.',
+    clear_title: 'Clear scan history?',
+    clear_msg: 'Scans saved to My Assets are kept.',
+    clear_ok: 'Clear history',
+    create: 'Create',
+    undo: 'Undo',
+    scan_another: 'Scan another',
+    scan_own: 'Scan your own item',
+    new_chat: 'New chat',
+    chat_cleared: 'Chat cleared',
+    optional: 'Optional',
+    key_active: 'Active',
+    key_title: 'Your own Gemini key',
+    save_key: 'Save key',
+    key_help: 'Scans work without a key. To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.',
+    trend_title: 'Price trend',
+    trend_note: 'Modelled by AI, not from sales records',
+    trend_flat: 'No price change modelled over this period.',
+    no_change: 'No change',
+    about_same: 'About the same price',
+    scan_failed: 'The scan did not work. Please try again.',
   },
   hi: {
-    tab_home: '\u0939\u094b\u092e', tab_history: '\u0907\u0924\u093f\u0939\u093e\u0938', tab_assets: '\u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f', tab_settings: '\u0938\u0947\u091f\u093f\u0902\u0917\u094d\u0938',
-    overview: '\u090f\u0915 \u0928\u095b\u0930 \u092e\u0947\u0902', portfolio_value: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u092e\u0942\u0932\u094d\u092f', saved_assets: '\u0938\u0939\u0947\u091c\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f\u092f\u093e\u0901', total_scans: '\u0915\u0941\u0932 \u0938\u094d\u0915\u0948\u0928',
-    scan_card: '\u0938\u094d\u0915\u0948\u0928 \u0915\u0930\u0947\u0902', scan_card_sub: '\u0915\u0948\u092e\u0930\u0947 \u0938\u0947 \u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0939\u091a\u093e\u0928\u0947\u0902', chat_card: '\u090f\u0906\u0908 \u091a\u0948\u091f', chat_card_sub: '\u0935\u093f\u0935\u0930\u0923 \u0932\u093f\u0916\u0947\u0902 \u092f\u093e \u092b\u094b\u091f\u094b \u091c\u094b\u0921\u093c\u0947\u0902',
+    no_estimate: 'इस वस्तु का मूल्य अनुमान नहीं है',
+    tab_home: '\u0939\u094b\u092e', tab_history: '\u0907\u0924\u093f\u0939\u093e\u0938', tab_assets: 'संपत्ति', tab_settings: '\u0938\u0947\u091f\u093f\u0902\u0917\u094d\u0938',
+    overview: 'आपकी संपत्ति', portfolio_value: 'कुल मूल्य', saved_assets: 'सहेजी गईं', total_scans: 'स्कैन',
+    scan_card: '\u0938\u094d\u0915\u0948\u0928 \u0915\u0930\u0947\u0902', scan_card_sub: '\u0915\u0948\u092e\u0930\u0947 \u0938\u0947 \u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0939\u091a\u093e\u0928\u0947\u0902', chat_card: 'किसी वस्तु के बारे में पूछें', chat_card_sub: 'विवरण लिखें या फोटो जोड़ें',
     scan_title: '\u0938\u094d\u0915\u0948\u0928', chat_title: '\u0935\u0948\u0932\u094d\u092f\u0942\u090f\u091f\u0930 \u0938\u0947 \u092a\u0942\u091b\u0947\u0902',
     greet_morning: '\u0938\u0941\u092a\u094d\u0930\u092d\u093e\u0924', greet_afternoon: '\u0928\u092e\u0938\u094d\u0924\u0947', greet_evening: '\u0936\u0941\u092d \u0938\u0902\u0927\u094d\u092f\u093e', greet_late: '\u0926\u0947\u0930 \u0930\u093e\u0924',
     guest_name: '\u0905\u0924\u093f\u0925\u093f', welcome_sub: '\u0915\u0948\u092e\u0930\u093e \u0926\u093f\u0916\u093e\u090f\u0901, \u0915\u0948\u092a\u094d\u091a\u0930 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0938\u0939\u0940 \u0915\u0940\u092e\u0924 \u091c\u093e\u0928\u0947\u0902\u0964',
     guest_sub: '\u092c\u0947\u091d\u093f\u091d\u0915 \u0926\u0947\u0916\u0947\u0902\u0964 \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
-    vp_idle: '\u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0930 \u0915\u0948\u092e\u0930\u093e \u0930\u0916\u0947\u0902,<br>\u0915\u0948\u092a\u094d\u091a\u0930 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0924\u0941\u0930\u0902\u0924 \u0935\u093f\u0935\u0930\u0923 \u092a\u093e\u090f\u0901\u0964',
+    vp_idle: 'वस्तु पर कैमरा रखें।<br>कुछ ही सेकंड में नाम और कीमत मिलेगी।',
     turn_on_camera: '\u0915\u0948\u092e\u0930\u093e \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', upload_instead: '\u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902', try_again: '\u092b\u093f\u0930 \u0938\u0947 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902',
-    retake: '\u0926\u094b\u092c\u093e\u0930\u093e \u0932\u0947\u0902', identify: '\u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0939\u091a\u093e\u0928\u0947\u0902',
-    scan_tip: '\u090f\u0915 \u0909\u0924\u094d\u092a\u093e\u0926, \u092c\u0940\u091a \u092e\u0947\u0902 \u0914\u0930 \u0905\u091a\u094d\u091b\u0940 \u0930\u094b\u0936\u0928\u0940 \u092e\u0947\u0902 \u0938\u092c\u0938\u0947 \u0905\u091a\u094d\u091b\u0947 \u0928\u0924\u0940\u091c\u0947 \u092e\u093f\u0932\u0924\u0947 \u0939\u0948\u0902\u0964',
-    identifying: '\u0909\u0924\u094d\u092a\u093e\u0926 \u0915\u0940 \u092a\u0939\u091a\u093e\u0928 \u0939\u094b \u0930\u0939\u0940 \u0939\u0948\u2026', bc_verifying: '\u092c\u093e\u0930\u0915\u094b\u0921 \u092e\u093f\u0932\u093e, \u0938\u0924\u094d\u092f\u093e\u092a\u0928 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', reading: '\u0935\u093f\u0935\u0930\u0923 \u092a\u095d\u0947 \u091c\u093e \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
-    search_history: '\u0916\u094b\u091c \u0907\u0924\u093f\u0939\u093e\u0938', search_ph: '\u0938\u094d\u0915\u0948\u0928 \u0916\u094b\u091c\u0947\u0902\u2026',
-    history_empty: '\u0905\u092d\u0940 \u0915\u094b\u0908 \u0938\u094d\u0915\u0948\u0928 \u0928\u0939\u0940\u0902\u0964<br>\u092a\u0939\u091a\u093e\u0928\u0947 \u0917\u090f \u0909\u0924\u094d\u092a\u093e\u0926 \u092f\u0939\u093e\u0901 \u0926\u093f\u0916\u0947\u0902\u0917\u0947\u0964', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
-    total_portfolio: '\u0915\u0941\u0932 \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u092e\u0942\u0932\u094d\u092f',
-    assets_empty: '\u0905\u092d\u0940 \u0915\u0941\u091b \u0938\u0939\u0947\u091c\u093e \u0928\u0939\u0940\u0902 \u0917\u092f\u093e\u0964<br>\u0915\u094b\u0908 \u0909\u0924\u094d\u092a\u093e\u0926 \u0938\u094d\u0915\u0948\u0928 \u0915\u0930\u0947\u0902 \u0914\u0930 <strong>\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902</strong> \u0926\u092c\u093e\u090f\u0901\u0964',
+    retake: '\u0926\u094b\u092c\u093e\u0930\u093e \u0932\u0947\u0902', 
+    scan_tip: 'एक वस्तु, बीच में और अच्छी रोशनी में सबसे अच्छे नतीजे मिलते हैं।',
+    identifying: 'स्कैन हो रहा है…', bc_verifying: '\u092c\u093e\u0930\u0915\u094b\u0921 \u092e\u093f\u0932\u093e, \u0938\u0924\u094d\u092f\u093e\u092a\u0928 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', reading: '\u0935\u093f\u0935\u0930\u0923 \u092a\u095d\u0947 \u091c\u093e \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
+    search_ph: '\u0938\u094d\u0915\u0948\u0928 \u0916\u094b\u091c\u0947\u0902\u2026',
+    history_empty: 'अभी कोई स्कैन नहीं।<br>स्कैन की गई वस्तुएँ यहाँ दिखेंगी।', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
+    total_portfolio: 'कुल मूल्य',
+    assets_empty: 'अभी कुछ सहेजा नहीं गया।<br>कोई वस्तु स्कैन करें और <strong>संपत्ति में सहेजें</strong> दबाएँ।',
     item_one: '\u0935\u0938\u094d\u0924\u0941', item_many: '\u0935\u0938\u094d\u0924\u0941\u090f\u0901', assets_note: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0914\u0930 \u0906\u092a\u0915\u0947 \u0905\u092a\u0928\u0947 \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928',
-    assets_hint: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u092c\u0928\u093e\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0938\u094d\u0915\u0948\u0928 \u092f\u093e \u091a\u0948\u091f \u092a\u0930\u093f\u0923\u093e\u092e \u092f\u0939\u093e\u0901 \u0938\u0939\u0947\u091c\u0947\u0902\u0964',
-    chat_welcome: '\u0928\u092e\u0938\u094d\u0924\u0947! \u0915\u093f\u0938\u0940 \u0909\u0924\u094d\u092a\u093e\u0926 \u0915\u093e \u0935\u093f\u0935\u0930\u0923 \u0932\u093f\u0916\u0947\u0902 \u092f\u093e \u092b\u094b\u091f\u094b \u091c\u094b\u0921\u093c\u0947\u0902, \u092e\u0948\u0902 \u0909\u0938\u0947 \u092a\u0939\u091a\u093e\u0928\u0915\u0930 \u0915\u0940\u092e\u0924 \u0915\u093e \u0905\u0928\u0941\u092e\u093e\u0928 \u0926\u0942\u0901\u0917\u093e\u0964 \u0915\u0940\u092e\u0924\u094b\u0902 \u0914\u0930 \u091f\u094d\u0930\u0947\u0902\u0921 \u092a\u0930 \u0938\u0935\u093e\u0932 \u092d\u0940 \u092a\u0942\u091b \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964',
+    
+    chat_welcome: 'नमस्ते! किसी वस्तु का विवरण लिखें या फोटो जोड़ें। मैं उसे पहचानकर कीमत का अनुमान दूँगा। कीमतों और ट्रेंड पर सवाल भी पूछ सकते हैं।',
     chat_ph: '\u091c\u0948\u0938\u0947: \u0935\u093f\u0902\u091f\u0947\u091c HMT \u091c\u0928\u0924\u093e \u0918\u0921\u093c\u0940, \u0938\u094d\u091f\u0940\u0932 \u0921\u093e\u092f\u0932\u2026',
     preferences: '\u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915\u0924\u093e\u090f\u0901', currency: '\u092e\u0941\u0926\u094d\u0930\u093e', appearance: '\u0926\u093f\u0916\u093e\u0935\u091f', appearance_sub: '\u0910\u092a \u0915\u0940 \u0925\u0940\u092e',
     theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
     data_section: '\u0921\u0947\u091f\u093e', export_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0928\u093f\u0930\u094d\u092f\u093e\u0924 \u0915\u0930\u0947\u0902 (JSON)', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
     sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    about_note: 'Valuater v2.6 \u00b7 \u092e\u0942\u0932\u094d\u092f \u0914\u0930 \u091f\u094d\u0930\u0947\u0902\u0921 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0939\u0948\u0902, \u0935\u093f\u0924\u094d\u0924\u0940\u092f \u0938\u0932\u093e\u0939 \u0928\u0939\u0940\u0902\u0964 \u0907\u0924\u093f\u0939\u093e\u0938 \u0914\u0930 \u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915\u0924\u093e\u090f\u0901 \u0915\u0947\u0935\u0932 \u0907\u0938\u0940 \u092c\u094d\u0930\u093e\u0909\u095b\u0930 \u092e\u0947\u0902 \u0930\u0939\u0924\u0940 \u0939\u0948\u0902\u0964',
-    result: '\u092a\u0930\u093f\u0923\u093e\u092e', saved: '\u0938\u0939\u0947\u091c\u093e \u0917\u092f\u093e', save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
+    about_note: 'Valuater v2.7 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। इतिहास और प्राथमिकताएँ केवल इसी ब्राउज़र में रहती हैं।',
+    save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
     by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
     typical_range: '\u0938\u093e\u092e\u093e\u0928\u094d\u092f \u0926\u093e\u092f\u0930\u093e', ai_estimate: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
-    about_product: '\u0909\u0924\u094d\u092a\u093e\u0926 \u0915\u0947 \u092c\u093e\u0930\u0947 \u092e\u0947\u0902', could_also_be: '\u092f\u0939 \u092d\u0940 \u0939\u094b \u0938\u0915\u0924\u093e \u0939\u0948', details: '\u0935\u093f\u0935\u0930\u0923',
+    about_product: 'इस वस्तु के बारे में', could_also_be: '\u092f\u0939 \u092d\u0940 \u0939\u094b \u0938\u0915\u0924\u093e \u0939\u0948', details: '\u0935\u093f\u0935\u0930\u0923',
     model_number: '\u092e\u0949\u0921\u0932 \u0928\u0902\u092c\u0930', barcode: '\u092c\u093e\u0930\u0915\u094b\u0921', condition_photo: '\u0938\u094d\u0925\u093f\u0924\u093f (\u092b\u094b\u091f\u094b \u0938\u0947)',
     photos_corrections: '\u092b\u094b\u091f\u094b \u0914\u0930 \u0938\u0941\u0927\u093e\u0930',
-    photos_hint: '\u0909\u0938\u0940 \u0935\u0938\u094d\u0924\u0941 \u0915\u0947 4 \u0914\u0930 \u0915\u094b\u0923 \u091c\u094b\u0921\u093c\u0947\u0902; \u0905\u0924\u093f\u0930\u093f\u0915\u094d\u0924 \u092b\u094b\u091f\u094b \u0938\u0947 \u092a\u0941\u0928\u0930\u094d\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923 \u092c\u0947\u0939\u0924\u0930 \u0939\u094b\u0924\u093e \u0939\u0948\u0964',
-    feedback_label: '\u0915\u0941\u091b \u0917\u0932\u0924 \u092f\u093e \u0905\u0927\u0942\u0930\u093e \u0939\u0948? \u090f\u0906\u0908 \u0915\u094b \u092c\u0924\u093e\u090f\u0901',
+    photos_hint: 'उसी वस्तु के 4 और कोण जोड़ें। ज़्यादा फोटो से नतीजा बेहतर होता है।',
+    feedback_label: 'कुछ गलत या अधूरा है? बताएँ',
     feedback_ph: '\u091c\u0948\u0938\u0947: \u092f\u0939 2022 \u0915\u093e 256 GB \u0935\u0948\u0930\u093f\u090f\u0902\u091f \u0939\u0948, \u0921\u093f\u092c\u094d\u092c\u0947 \u0938\u0939\u093f\u0924',
-    reanalyse: '\u090f\u0906\u0908 \u0938\u0947 \u0926\u094b\u092c\u093e\u0930\u093e \u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923', reanalysing: '\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', last_reanalysed: '\u092a\u093f\u091b\u0932\u093e \u092a\u0941\u0928\u0930\u094d\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923',
+    reanalyse: 'दोबारा स्कैन करें', reanalysing: 'दोबारा स्कैन हो रहा है…', last_reanalysed: 'दोबारा स्कैन:',
     notes_fields: '\u0906\u092a\u0915\u0947 \u0928\u094b\u091f\u094d\u0938 \u0914\u0930 \u095e\u0940\u0932\u094d\u0921', notes: '\u0928\u094b\u091f\u094d\u0938', notes_ph: '\u0938\u094d\u0925\u093f\u0924\u093f, \u0915\u0939\u093e\u0901 \u0926\u0947\u0916\u093e, \u092e\u093e\u0901\u0917\u0940 \u0917\u0908 \u0915\u0940\u092e\u0924\u2026',
     add_field: '\u095e\u0940\u0932\u094d\u0921 \u091c\u094b\u0921\u093c\u0947\u0902',
     own_value_hint: '\u0930\u093e\u0936\u093f {cur} \u092e\u0947\u0902\u0964 \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0914\u0930 \u0938\u0942\u091a\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u0926\u093f\u0916\u0947\u0917\u0940\u0964 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u092a\u0930 \u0932\u094c\u091f\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0916\u093e\u0932\u0940 \u0915\u0930\u0947\u0902\u0964',
-    similar: '\u092e\u093f\u0932\u0924\u0947-\u091c\u0941\u0932\u0924\u0947 \u0909\u0924\u094d\u092a\u093e\u0926', ai_estimates: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
+    similar: 'मिलती-जुलती वस्तुएँ', ai_estimates: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
     launch_price: '\u0932\u0949\u0928\u094d\u091a \u0915\u0940\u092e\u0924', released: '\u0930\u093f\u0932\u0940\u095b \u0935\u0930\u094d\u0937', demand: '\u092e\u093e\u0902\u0917', rarity: '\u0926\u0941\u0930\u094d\u0932\u092d\u0924\u093e',
     from: '\u092e\u0942\u0932:', match_conf: '% \u092e\u093f\u0932\u093e\u0928 \u0935\u093f\u0936\u094d\u0935\u093e\u0938', identity_via: '\u092a\u0939\u091a\u093e\u0928 \u0938\u094d\u0930\u094b\u0924:', identified_on: '\u092a\u0939\u091a\u093e\u0928\u093e \u0917\u092f\u093e:',
     footer_note: '\u092e\u0942\u0932\u094d\u092f \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0939\u0948\u0902 \u0914\u0930 \u0935\u093e\u0938\u094d\u0924\u0935\u093f\u0915 \u092c\u093e\u095b\u093e\u0930 \u0915\u0940\u092e\u0924\u094b\u0902 \u0938\u0947 \u092d\u093f\u0928\u094d\u0928 \u0939\u094b \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964',
@@ -225,32 +256,61 @@ const I18N = {
     toast_saved_asset: '\u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u093e \u0917\u092f\u093e', toast_removed_asset: '\u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0938\u0947 \u0939\u091f\u093e\u092f\u093e \u0917\u092f\u093e',
     toast_removed: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u0947 \u0939\u091f\u093e\u092f\u093e \u0917\u092f\u093e', toast_cleared: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0939\u094b \u0917\u092f\u093e',
     toast_photo_added: '\u092b\u094b\u091f\u094b \u091c\u0941\u0921\u093c \u0917\u0908', toast_photos_added: '\u092b\u094b\u091f\u094b \u091c\u0941\u0921\u093c \u0917\u0908\u0902',
-    toast_updated: '\u0906\u092a\u0915\u0947 \u095e\u0940\u0921\u092c\u0948\u0915 \u0938\u0947 \u092a\u0930\u093f\u0923\u093e\u092e \u0905\u092a\u0921\u0947\u091f \u0939\u0941\u0906', toast_signed_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f \u0939\u094b \u0917\u092f\u093e',
+    toast_updated: 'परिणाम अपडेट हुआ', toast_signed_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f \u0939\u094b \u0917\u092f\u093e',
     toast_guest: '\u0905\u0924\u093f\u0925\u093f \u0930\u0942\u092a \u092e\u0947\u0902 \u0926\u0947\u0916 \u0930\u0939\u0947 \u0939\u0948\u0902\u0964 \u090f\u0906\u0908 \u0915\u0947 \u0932\u093f\u090f \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
-    ai_not_configured: '\u090f\u0906\u0908 \u092a\u0939\u091a\u093e\u0928 \u0905\u092d\u0940 \u0907\u0938 \u0938\u093e\u0907\u091f \u092a\u0930 \u0938\u0947\u091f \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u0915\u0943\u092a\u092f\u093e \u0938\u093e\u0907\u091f \u0913\u0928\u0930 \u0938\u0947 \u0938\u0902\u092a\u0930\u094d\u0915 \u0915\u0930\u0947\u0902\u0964',
+    ai_not_configured: 'इस साइट पर स्कैन अभी सेट नहीं है। कृपया साइट ओनर से संपर्क करें।',
     err_busy: '\u090f\u0906\u0908 \u0938\u0947\u0935\u093e \u0905\u092d\u0940 \u0935\u094d\u092f\u0938\u094d\u0924 \u0939\u0948\u0964 \u0915\u0943\u092a\u092f\u093e \u0925\u094b\u0921\u093c\u0940 \u0926\u0947\u0930 \u092e\u0947\u0902 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
-    loading_extras: '\u092e\u0942\u0932\u094d\u092f \u0907\u0924\u093f\u0939\u093e\u0938 \u0914\u0930 \u092e\u093f\u0932\u0924\u0947-\u091c\u0941\u0932\u0924\u0947 \u0909\u0924\u094d\u092a\u093e\u0926 \u0932\u094b\u0921 \u0939\u094b \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
+    loading_extras: 'मूल्य ट्रेंड और मिलती-जुलती वस्तुएँ लोड हो रही हैं…',
     sign_in_ai: '\u090f\u0906\u0908 \u0938\u0941\u0935\u093f\u0927\u093e\u0913\u0902 \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    confirm_clear: '\u092a\u0942\u0930\u093e \u0938\u094d\u0915\u0948\u0928 \u0907\u0924\u093f\u0939\u093e\u0938 \u0939\u091f\u093e\u090f\u0901? \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0940 \u091a\u0940\u095b\u0947\u0902 \u092c\u0928\u0940 \u0930\u0939\u0947\u0902\u0917\u0940\u0964',
+    
     continue_google: 'Google \u0938\u0947 \u091c\u093e\u0930\u0940 \u0930\u0916\u0947\u0902',
     gsi_hint: '\u091c\u093e\u0930\u0940 \u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0905\u092a\u0928\u0947 Google \u0916\u093e\u0924\u0947 \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
     skip_for_now: '\u0905\u092d\u0940 \u091b\u094b\u0921\u093c\u0947\u0902',
     skip_hint: '\u091b\u094b\u0921\u093c\u0928\u0947 \u092a\u0930 \u0938\u092c \u0915\u0941\u091b \u0926\u0947\u0916 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902; \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f \u0938\u093e\u0907\u0928 \u0907\u0928 \u091a\u093e\u0939\u093f\u090f\u0964',
     select: '\u091a\u0941\u0928\u0947\u0902', cancel: '\u0930\u0926\u094d\u0926 \u0915\u0930\u0947\u0902', move: '\u0932\u0947 \u091c\u093e\u090f\u0901', copy: '\u0915\u0949\u092a\u0940 \u0915\u0930\u0947\u0902', remove: '\u0939\u091f\u093e\u090f\u0901', selected: '\u091a\u092f\u0928\u093f\u0924',
-    choose_portfolio: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u091a\u0941\u0928\u0947\u0902', new_portfolio: '\u0928\u092f\u093e \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b\u2026', new_portfolio_short: '\u0928\u092f\u093e',
-    default_portfolio: '\u092e\u0947\u0930\u093e \u0938\u0902\u0917\u094d\u0930\u0939',
-    no_other_portfolios: '\u0905\u092d\u0940 \u0915\u094b\u0908 \u0914\u0930 \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u0928\u0940\u091a\u0947 \u0928\u092f\u093e \u092c\u0928\u093e\u090f\u0901\u0964',
-    portfolio_name_prompt: '\u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b \u0915\u093e \u0928\u093e\u092e:',
+    choose_portfolio: 'संग्रह चुनें', new_portfolio: 'नया संग्रह…', new_portfolio_short: '\u0928\u092f\u093e',
+    default_portfolio: 'मुख्य संग्रह',
+    no_other_portfolios: 'अभी कोई और संग्रह नहीं है। नीचे नया बनाएँ।',
+    portfolio_name_prompt: 'संग्रह का नाम',
     moved_toast: '\u0906\u0907\u091f\u092e \u0932\u0947 \u091c\u093e\u090f \u0917\u090f', copied_toast: '\u0906\u0907\u091f\u092e \u0915\u0949\u092a\u0940 \u0939\u0941\u090f', removed_bulk: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0938\u0947 \u0939\u091f\u093e\u090f \u0917\u090f',
-    portfolio_over_time: '\u0938\u092e\u092f \u0915\u0947 \u0938\u093e\u0925 \u092a\u094b\u0930\u094d\u091f\u092b\u094b\u0932\u093f\u092f\u094b', range_all: '\u092a\u0942\u0930\u093e',
-    pf_note: '\u091c\u0948\u0938\u0947-\u091c\u0948\u0938\u0947 \u0938\u0902\u0917\u094d\u0930\u0939 \u092c\u0926\u0932\u0924\u093e \u0939\u0948, \u092e\u0942\u0932\u094d\u092f \u0939\u0930 \u0926\u093f\u0928 \u0926\u0930\u094d\u091c \u0939\u094b\u0924\u093e \u0939\u0948\u0964 \u0932\u093e\u0907\u0928 \u0915\u094b \u091a\u0932\u0924\u0947 \u0926\u0947\u0916\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0915\u0932 \u092b\u093f\u0930 \u0926\u0947\u0916\u0947\u0902\u0964',
+    portfolio_over_time: 'समय के साथ मूल्य', range_all: '\u092a\u0942\u0930\u093e',
+    pf_note: 'संपत्ति बदलने पर मूल्य दिन में एक बार दर्ज होता है। लाइन को चलते देखने के लिए कल फिर देखें।',
     sort_newest: '\u0928\u0935\u0940\u0928\u0924\u092e', sort_value_high: '\u0938\u092c\u0938\u0947 \u092e\u0939\u0902\u0917\u093e', sort_value_low: '\u0938\u092c\u0938\u0947 \u0938\u0938\u094d\u0924\u093e', sort_name: '\u0928\u093e\u092e A-Z',
-    export_csv: '\u0938\u0902\u0917\u094d\u0930\u0939 \u0928\u093f\u0930\u094d\u092f\u093e\u0924 \u0915\u0930\u0947\u0902 (CSV)', filter_all: '\u0938\u092d\u0940',
+    export_csv: 'संपत्ति निर्यात करें (CSV)', filter_all: '\u0938\u092d\u0940',
     sfx_1y: '\u00b7 1 \u0935\u0930\u094d\u0937', sfx_10y: '\u00b7 10 \u0935\u0930\u094d\u0937', yours_badge: '\u0906\u092a\u0915\u093e',
     cam_secure: '\u0915\u0948\u092e\u0930\u0947 \u0915\u0947 \u0932\u093f\u090f \u0938\u0941\u0930\u0915\u094d\u0937\u093f\u0924 (HTTPS) \u0915\u0928\u0947\u0915\u094d\u0936\u0928 \u091a\u093e\u0939\u093f\u090f\u0964 \u0910\u092a \u0915\u093e \u0921\u093f\u092a\u094d\u0932\u0949\u092f \u0915\u093f\u092f\u093e \u0917\u092f\u093e URL \u0916\u094b\u0932\u0947\u0902\u0964',
     cam_denied: '\u0915\u0948\u092e\u0930\u093e \u0905\u0928\u0941\u092e\u0924\u093f \u0928\u0939\u0940\u0902 \u092e\u093f\u0932\u0940\u0964 \u092c\u094d\u0930\u093e\u0909\u095b\u0930 \u0938\u0947\u091f\u093f\u0902\u0917 \u092e\u0947\u0902 \u0905\u0928\u0941\u092e\u0924\u093f \u0926\u0947\u0915\u0930 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
     cam_none: '\u0907\u0938 \u0921\u093f\u0935\u093e\u0907\u0938 \u092a\u0930 \u0915\u094b\u0908 \u0915\u0948\u092e\u0930\u093e \u0928\u0939\u0940\u0902 \u092e\u093f\u0932\u093e\u0964 \u0906\u092a \u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964',
     cam_busy: '\u0915\u0948\u092e\u0930\u093e \u0915\u093f\u0938\u0940 \u0914\u0930 \u0910\u092a \u092e\u0947\u0902 \u0907\u0938\u094d\u0924\u0947\u092e\u093e\u0932 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u0964 \u0909\u0938\u0947 \u092c\u0902\u0926 \u0915\u0930\u0915\u0947 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
+    assets_title: 'मेरी संपत्ति',
+    tab_scan: 'स्कैन',
+    scan_hero: 'कोई वस्तु स्कैन करें',
+    scan_hero_sub: 'कैमरा दिखाएँ या फोटो अपलोड करें',
+    sample_card: 'नमूना परिणाम',
+    sample_card_sub: 'स्कैन से पहले पूरा परिणाम देखें',
+    sample_note: 'नमूना परिणाम। इस फोटो का सहेजा हुआ स्कैन, नोट के साथ: “museum-shop poster print, 60 x 90 cm, unframed”। मूल्य एआई अनुमान हैं, मूल्यांकन नहीं।',
+    search_assets_ph: 'संपत्ति खोजें…',
+    assets_empty_pf: 'इस संग्रह में अभी कुछ नहीं है।',
+    clear_title: 'स्कैन इतिहास साफ़ करें?',
+    clear_msg: 'मेरी संपत्ति में सहेजे स्कैन बने रहेंगे।',
+    clear_ok: 'इतिहास साफ़ करें',
+    create: 'बनाएँ',
+    undo: 'वापस लें',
+    scan_another: 'एक और स्कैन',
+    scan_own: 'अपनी वस्तु स्कैन करें',
+    new_chat: 'नई चैट',
+    chat_cleared: 'चैट साफ़ हुई',
+    optional: 'वैकल्पिक',
+    key_active: 'सक्रिय',
+    key_title: 'आपकी अपनी Gemini की',
+    save_key: 'की सहेजें',
+    key_help: 'स्कैन बिना की के चलते हैं। अपने कोटे पर स्कैन करने के लिए <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> से मुफ़्त की चिपकाएँ। यह इसी ब्राउज़र में रहती है और केवल Google को भेजी जाती है।',
+    trend_title: 'मूल्य ट्रेंड',
+    trend_note: 'एआई द्वारा अनुमानित, बिक्री रिकॉर्ड से नहीं',
+    trend_flat: 'इस अवधि में कीमत में कोई बदलाव अनुमानित नहीं।',
+    no_change: 'कोई बदलाव नहीं',
+    about_same: 'लगभग यही कीमत',
+    scan_failed: 'स्कैन नहीं हो पाया। कृपया फिर कोशिश करें।',
   },
 };
 function t(k) { return (I18N[settings.lang] && I18N[settings.lang][k]) || I18N.en[k] || k; }
@@ -264,6 +324,7 @@ function applyI18n() {
   if (user) updateWelcome();
   renderHome(); renderHistory(); renderAssets(); renderChat();
   if (currentRecord) renderResult(currentRecord, { keepScroll: true });
+  updateApiKeyStatus();
 }
 const langDirective = () => settings.lang === 'hi'
   ? '\n\nLanguage: write description, specs values, condition_estimate, rarity, demand, relation, and conversational replies in Hindi (Devanagari script). Keep product name, brand and model_number in their original form, and keep all JSON keys exactly in English as specified.'
@@ -276,12 +337,52 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let toastTimer = null;
-function toast(msg) {
-  const t = $('toast');
-  t.textContent = msg;
-  t.hidden = false;
+/* action: { label, run } adds one button, e.g. Undo, and keeps the toast up longer. */
+function toast(msg, action) {
+  const el = $('toast');
+  el.textContent = '';
+  const text = document.createElement('span');
+  text.textContent = msg;
+  el.appendChild(text);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-action'; b.textContent = action.label;
+    b.addEventListener('click', () => { el.hidden = true; action.run(); });
+    el.appendChild(b);
+  }
+  el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  toastTimer = setTimeout(() => { el.hidden = true; }, action ? 6000 : 2600);
+}
+
+/* One in-app sheet replaces the browser's confirm() and prompt().
+   Resolves to the typed text (input mode), true (confirm mode) or null (cancelled). */
+function askSheet({ title, message = '', input = false, ok, danger = false }) {
+  return new Promise(resolve => {
+    const sheet = $('sheet'), field = $('sheetInput'), back = document.activeElement;
+    $('sheetTitle').textContent = title;
+    $('sheetMsg').textContent = message; $('sheetMsg').hidden = !message;
+    $('sheetField').hidden = !input; $('sheetLabel').textContent = title; field.value = '';
+    $('sheetOk').textContent = ok;
+    $('sheetOk').className = 'btn btn-sm ' + (danger ? 'btn-danger' : 'btn-primary');
+    sheet.hidden = false;
+    (input ? field : $('sheetOk')).focus();
+    const done = value => {
+      sheet.hidden = true;
+      $('sheetForm').onsubmit = $('sheetCancel').onclick = sheet.onkeydown = sheet.onclick = null;
+      if (back && back.focus) back.focus();
+      resolve(value);
+    };
+    $('sheetForm').onsubmit = e => {
+      e.preventDefault();
+      if (!input) return done(true);
+      const v = field.value.trim();
+      if (v) done(v); else field.focus();
+    };
+    $('sheetCancel').onclick = () => done(null);
+    sheet.onclick = e => { if (e.target === sheet) done(null); };
+    sheet.onkeydown = e => { if (e.key === 'Escape') done(null); };
+  });
 }
 
 function fmtMoney(usd, { compact = false } = {}) {
@@ -356,7 +457,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = mode;
   document.querySelectorAll('[data-set-theme]').forEach(b =>
     b.setAttribute('aria-checked', String(b.dataset.setTheme === settings.theme)));
-  if (trendChart && currentRecord) renderTrendChart(currentRecord.data);
+  if (trendChart && currentRecord) renderTrendChart(currentRecord.data, currentRecord.chartRange);
 }
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   if (settings.theme === 'system') applyTheme();
@@ -364,8 +465,6 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 
 /* ---------- currency ---------- */
 function applyCurrency() {
-  document.querySelectorAll('.currency-toggle button').forEach(b =>
-    b.setAttribute('aria-checked', String(b.dataset.currency === settings.currency)));
   document.querySelectorAll('[data-set-currency]').forEach(b =>
     b.setAttribute('aria-checked', String(b.dataset.setCurrency === settings.currency)));
   if (currentRecord) renderResult(currentRecord, { keepScroll: true });
@@ -398,10 +497,13 @@ function updateFxNote() {
 /* ---------- views ---------- */
 function showView(id) {
   ['homeView', 'scanView', 'historyView', 'assetsView', 'chatView', 'settingsView'].forEach(v => { $(v).hidden = v !== id; });
-  const tabView = (id === 'scanView' || id === 'chatView') ? 'homeView' : id;
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tabView));
+  document.querySelectorAll('.tab').forEach(t => {
+    const on = t.dataset.view === id;
+    t.classList.toggle('active', on);
+    if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
   if (id === 'homeView') renderHome();
-  if (id !== 'scanView') stopCamera();
+  if (id === 'scanView') enterScan(); else leaveScan();
   if (id !== 'assetsView' && selMode) { selMode = false; selIds.clear(); }
   const bb = $('bulkBar');
   if (bb && id !== 'assetsView') bb.hidden = true;
@@ -473,6 +575,7 @@ function showAuth() {
 function enterApp() {
   $('authView').hidden = true;
   $('shell').hidden = false;
+  $('avatarBtn').hidden = isGuest();
   $('avatarImg').src = user.picture || avatarFallback(user.name);
   $('settingsAvatar').src = user.picture || avatarFallback(user.name);
   $('settingsName').textContent = user.name;
@@ -501,7 +604,8 @@ function renderHome() {
   if (!$('ovPortfolio')) return;
   const items = assetItems();
   const total = items.reduce((sum, r) => sum + (displayValueUsd(r) || 0), 0);
-  $('ovPortfolio').textContent = items.length ? fmtMoney(total, { compact: true }) : '—';
+  $('ovBlock').hidden = !items.length; // nothing to total yet: show the actions only
+  $('ovPortfolio').textContent = fmtMoney(total, { compact: true });
   $('ovAssets').textContent = String(items.length);
   $('ovScans').textContent = String(historyItems.length);
 }
@@ -573,6 +677,8 @@ async function startCamera() {
       return camError(t('cam_busy'));
     return camError('Could not start the camera: ' + (e.message || e.name));
   }
+  if ($('scanView').hidden || capturedFull) { stopCamera(); return; } // the user moved on while the prompt was open
+  save(LS_EXTRA.cam, true);
   const v = $('cameraFeed');
   v.srcObject = stream;
   v.hidden = false;
@@ -616,39 +722,63 @@ function scaleToDataUrl(source, w, h, max, q) {
 function capturePhoto() {
   const v = $('cameraFeed');
   if (!v.videoWidth) { toast('Camera not ready yet'); return; }
-  capturedFull = scaleToDataUrl(v, v.videoWidth, v.videoHeight, 768, 0.8);
-  capturedMid = scaleToDataUrl(v, v.videoWidth, v.videoHeight, 640, 0.78);
-  capturedThumb = scaleToDataUrl(v, v.videoWidth, v.videoHeight, 256, 0.75);
-  stopCamera();
-  showCaptured();
+  setCaptured(v, v.videoWidth, v.videoHeight, 'camera');
 }
-function showCaptured() {
+/* A captured or uploaded photo goes straight to the scan: no second tap. */
+function setCaptured(source, w, h, from) {
+  capturedFull = scaleToDataUrl(source, w, h, 768, 0.8);
+  capturedMid = scaleToDataUrl(source, w, h, 640, 0.78);
+  capturedThumb = scaleToDataUrl(source, w, h, 256, 0.75);
+  capturedFrom = from;
+  stopCamera();
   const img = $('captureImg');
   img.src = capturedFull;
   img.hidden = false;
   $('vpIdle').hidden = true;
   $('vpError').hidden = true;
   $('captureControls').hidden = false;
-  $('liveControls').hidden = true;
+  analyze();
 }
-function retake() {
+/* Back to an empty scan surface. Cancels a scan in flight: its answer is ignored. */
+function resetScan() {
+  scanRun++;
+  analyzing = false;
   capturedFull = capturedMid = capturedThumb = null;
   $('captureImg').hidden = true;
   $('captureControls').hidden = true;
-  startCamera();
+  $('scanline').hidden = true;
+  $('vpAnalyzing').hidden = true;
+  $('vpFail').hidden = true;
+  $('vpError').hidden = true;
+  $('vpIdle').hidden = false;
+}
+function retake() {
+  const from = capturedFrom;
+  resetScan();
+  if (from === 'camera') startCamera();
+}
+/* Opening Scan starts the camera by itself once the user has allowed it before.
+   The first visit keeps the explain-then-ask screen, so the permission prompt has context. */
+async function enterScan() {
+  if (capturedFull || stream) return;
+  resetScan();
+  let granted = load(LS_EXTRA.cam, false);
+  try {
+    const st = await navigator.permissions.query({ name: 'camera' });
+    if (st.state === 'granted') granted = true;
+    if (st.state === 'denied') granted = false;
+  } catch { /* Permissions API has no camera entry here: fall back to the remembered answer */ }
+  if (granted && !$('scanView').hidden && !capturedFull) startCamera();
+}
+function leaveScan() {
+  stopCamera();
+  if (capturedFull && $('resultView').hidden) resetScan();
 }
 function handleFile(file) {
   if (!file || !file.type.startsWith('image/')) return;
   const url = URL.createObjectURL(file);
   const im = new Image();
-  im.onload = () => {
-    capturedFull = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 768, 0.8);
-    capturedMid = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 640, 0.78);
-    capturedThumb = scaleToDataUrl(im, im.naturalWidth, im.naturalHeight, 256, 0.75);
-    URL.revokeObjectURL(url);
-    stopCamera();
-    showCaptured();
-  };
+  im.onload = () => { setCaptured(im, im.naturalWidth, im.naturalHeight, 'file'); URL.revokeObjectURL(url); };
   im.onerror = () => { URL.revokeObjectURL(url); toast('Could not read that image'); };
   im.src = url;
 }
@@ -684,6 +814,30 @@ async function lookupBarcode(code) {
     } catch { /* try next database */ }
   }
   return null;
+}
+
+/* ---------- categories: one fixed list, so filters stay short and stable ---------- */
+const CATEGORIES = ['Art', 'Collectibles', 'Watches & Jewellery', 'Electronics', 'Fashion', 'Toys & Games', 'Books & Media', 'Food & Drink', 'Home', 'Vehicles', 'Sports', 'Other'];
+const CATEGORY_HINTS = [ // first match wins; also maps the free-text categories of older scans
+  ['Art', /\bart|paint|print|poster|sculpt|canvas|photograph|reproduction|drawing/],
+  ['Watches & Jewellery', /watch|jewel|necklace|bracelet|\brings?\b/],
+  ['Collectibles', /collect|trading card|\bcoins?\b|stamp|memorabilia|figurine|antique|vintage/],
+  ['Electronics', /electr|phone|laptop|computer|camera|audio|headphone|tablet|console|\btv\b|gadget/],
+  ['Fashion', /fashion|cloth|apparel|shoe|sneaker|footwear|\bbags?\b|handbag|accessor|eyewear/],
+  ['Toys & Games', /\btoys?\b|game|lego|puzzle/],
+  ['Books & Media', /book|comic|magazine|vinyl|record|music|film|dvd/],
+  ['Food & Drink', /food|beverage|drink|snack|grocer|wine|spirit/],
+  ['Home', /home|furnitur|kitchen|decor|appliance|tool|garden/],
+  ['Vehicles', /vehicle|\bcars?\b|bike|motor|scooter|automot/],
+  ['Sports', /sport|fitness|outdoor|cycling/],
+];
+function normCat(raw) {
+  if (!raw) return '';
+  const hit = CATEGORIES.find(c => c.toLowerCase() === String(raw).trim().toLowerCase());
+  if (hit) return hit;
+  const low = String(raw).toLowerCase();
+  const m = CATEGORY_HINTS.find(([, re]) => re.test(low));
+  return m ? m[0] : 'Other';
 }
 
 /* ---------- recognition (Gemini) ---------- */
@@ -774,11 +928,12 @@ const FULL_SCHEMA = {
   required: ['identified', 'name', 'confidence', 'description'],
 };
 
-const ANALYZE_PROMPT = `You are a product identification engine (in the spirit of Google Lens). Analyze the photo and identify the main product or object as precisely as possible - exact brand, model and variant when you are confident.
+const ANALYZE_PROMPT = `You are an item identification engine (in the spirit of Google Lens). Analyze the photo and identify the main product or object as precisely as possible - exact brand, model and variant when you are confident.
 
 Rules:
 - All monetary values are plain numbers in USD.
 - est_value_usd: current typical market/resale value in 2026 for the exact item as it appears. value_low_usd / value_high_usd: realistic range.
+- category: exactly one of ${CATEGORIES.map(c => `"${c}"`).join(', ')}.
 - origin_country: where the brand originates; manufacturer: company that makes it.
 - variant: exact edition/trim/colorway/storage/size variant visible or most likely. model_number: manufacturer model/reference number if identifiable. release_year: year this product/variant launched.
 - rarity: one of "Common", "Popular", "Limited", "Rare", "Collectible", "Discontinued". demand: current resale market demand, one of "High", "Medium", "Low".
@@ -786,7 +941,7 @@ Rules:
 - condition_values: typical current resale value by condition {mint_usd, good_usd, fair_usd}; null when condition-based pricing is not meaningful for this item.
 - specs: 5 to 8 informative label/value pairs (materials, dimensions, launch year, key features).
 - alternates: up to 3 other products this could plausibly be, most likely first.
-- If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category accordingly, and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
+- If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category "Other", and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
 - A photo cannot prove that something is an original or authentic. For artworks, signed items and collectibles, if the photo could show a print, poster, reproduction, replica or a picture of a famous work, name it as a reproduction of that work and value it as a reproduction. Call it an original only when the photo shows clear evidence, or the user's note says so. List the original among the alternates.
 - confidence: 0..1 for the primary identification. Never above 0.9 from a photo alone. Lower it when authenticity, edition or condition cannot be seen.
 Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, alternates. No markdown, no commentary.`;
@@ -985,8 +1140,11 @@ async function enrichRecord(rec) {
 async function analyze() {
   if (analyzing || !capturedFull) return;
   if (aiGate()) return;
+  const run = ++scanRun;
+  const stale = () => run !== scanRun;
   analyzing = true;
-  $('identifyBtn').disabled = true;
+  $('vpFail').hidden = true;
+  $('identifyBtn').hidden = true;
   $('scanline').hidden = false;
   $('vpAnalyzing').hidden = false;
   $('analyzeStatus').textContent = t('identifying');
@@ -994,9 +1152,11 @@ async function analyze() {
     // free precision boost: read the barcode locally, verify against open product databases
     let verified = null, barcode = null, bcContext = '';
     barcode = await detectBarcode(capturedFull);
+    if (stale()) return;
     if (barcode) {
       $('analyzeStatus').textContent = t('bc_verifying');
       verified = await lookupBarcode(barcode);
+      if (stale()) return;
       bcContext = `A barcode was detected on the item: ${barcode}.`;
       if (verified) {
         bcContext += ` VERIFIED product data from ${verified.source} (treat as authoritative for identity): name "${verified.name}", brand "${verified.brand}"${verified.quantity ? ', quantity ' + verified.quantity : ''}${verified.categories ? ', categories: ' + verified.categories : ''}.`;
@@ -1008,11 +1168,11 @@ async function analyze() {
       data = await recognize(effApiKey(), ANALYZE_PROMPT, capturedFull.split(',')[1], bcContext || undefined);
     } catch (e) {
       if (e.message === 'empty' || e.message === 'no json' || e instanceof SyntaxError)
-        throw new Error('Could not read the recognition result. Please retry.');
+        throw new Error('Could not read the scan result. Please try again.');
       throw e;
     }
-    $('analyzeStatus').textContent = t('reading');
-    if (!data.identified) throw new Error('Could not identify anything in this photo. Try a clearer, closer shot.');
+    if (stale()) return;
+    if (!data.identified) throw new Error('Could not make out anything in this photo. Try a clearer, closer shot.');
 
     const rec = {
       id: newId(),
@@ -1024,15 +1184,20 @@ async function analyze() {
       data, notes: '', fields: [], asset: false, customValueUsd: null,
     };
     addToHistory(rec);
-    openResult(rec, { fresh: true });
+    openResult(rec);
     enrichRecord(rec);
   } catch (e) {
-    toast(e.message || 'Recognition failed');
+    if (stale()) return;
+    // The failure stays on the photo, with the way out beside it, until the user acts.
+    $('vpFail').textContent = e.message || t('scan_failed');
+    $('vpFail').hidden = false;
+    $('identifyBtn').hidden = false;
   } finally {
-    analyzing = false;
-    $('identifyBtn').disabled = false;
-    $('scanline').hidden = true;
-    $('vpAnalyzing').hidden = true;
+    if (!stale()) {
+      analyzing = false;
+      $('scanline').hidden = true;
+      $('vpAnalyzing').hidden = true;
+    }
   }
 }
 
@@ -1049,14 +1214,41 @@ function toggleAsset(rec) {
   rec.asset = !rec.asset;
   if (rec.asset) rec.portfolioId = rec.portfolioId || curPortfolio;
   persistHistory();
-  updateAssetBtn();
   renderResult(rec, { keepScroll: true });
   toast(rec.asset ? t('toast_saved_asset') : t('toast_removed_asset'));
 }
+/* The pinned bar under a result: Save is the action until it is done; the sample offers a real scan instead. */
 function updateAssetBtn() {
-  if (!currentRecord) return;
-  $('saveAssetBtn').classList.toggle('saved', !!currentRecord.asset);
-  $('saveAssetLabel').textContent = currentRecord.asset ? t('in_assets') : t('save_to_assets');
+  const rec = currentRecord;
+  if (!rec) return;
+  const save = $('saveAssetBtn'), next = $('scanAnotherBtn');
+  save.hidden = !!rec.sample;
+  save.classList.toggle('saved', !!rec.asset);
+  save.classList.toggle('btn-primary', !rec.asset);
+  save.setAttribute('aria-pressed', String(!!rec.asset));
+  $('saveAssetLabel').textContent = rec.asset ? t('in_assets') : t('save_to_assets');
+  next.textContent = rec.sample ? t('scan_own') : t('scan_another');
+  next.className = 'btn ' + (rec.sample ? 'btn-primary btn-wide' : 'btn-ghost');
+}
+/* Remove records from history now; the toast offers to put them back where they were. */
+function removeRecords(ids, message) {
+  const before = historyItems;
+  historyItems = historyItems.filter(r => !ids.includes(r.id));
+  if (historyItems.length === before.length) return;
+  persistHistory(); renderHistory(); renderAssets(); renderHome();
+  toast(message, { label: t('undo'), run: () => {
+    const now = new Set(historyItems.map(r => r.id));
+    historyItems = historyItems.filter(r => !before.includes(r)).concat(before.filter(r => ids.includes(r.id) || now.has(r.id)));
+    persistHistory(); renderHistory(); renderAssets(); renderHome();
+  } });
+}
+function unsaveAssets(ids, message) {
+  historyItems.forEach(r => { if (ids.includes(r.id)) r.asset = false; });
+  persistHistory(); renderAssets();
+  toast(message, { label: t('undo'), run: () => {
+    historyItems.forEach(r => { if (ids.includes(r.id)) r.asset = true; });
+    persistHistory(); renderAssets();
+  } });
 }
 function renderAssets() {
   const list = $('assetsList');
@@ -1067,18 +1259,21 @@ function renderAssets() {
       `<button class="pf-chip" data-pf="${p.id}" role="radio" aria-checked="${p.id === curPortfolio}" type="button">${esc(pfName(p))}</button>`
     ).join('') + `<button class="pf-chip" data-newpf type="button">+ ${esc(t('new_portfolio_short'))}</button>`;
   }
+  const anyAssets = assetItems().length > 0;
+  const hereAssets = assetItems().some(r => recPf(r) === curPortfolio);
+  chips.hidden = !anyAssets && portfolios.length < 2;
+  $('totalCard').hidden = $('assetsSearchWrap').hidden = $('selToggle').hidden = !hereAssets;
+  $('assetsEmpty').querySelector('p').innerHTML = t(anyAssets ? 'assets_empty_pf' : 'assets_empty');
   const q = ($('assetsSearch') && $('assetsSearch').value || '').trim().toLowerCase();
   const items = assetItems().filter(r => recPf(r) === curPortfolio).filter(r => {
     if (!q) return true;
     const d = r.data;
-    return [d.name, d.brand, d.category, r.notes].filter(Boolean).join(' ').toLowerCase().includes(q);
+    return [d.name, d.brand, d.category, normCat(d.category), r.notes].filter(Boolean).join(' ').toLowerCase().includes(q);
   });
   $('assetsEmpty').hidden = items.length > 0 || q.length > 0;
   const total = items.reduce((sum, r) => sum + (displayValueUsd(r) || 0), 0);
-  $('assetsTotal').textContent = items.length ? fmtMoney(total) : '—';
-  $('assetsCount').textContent = items.length
-    ? `${items.length} ${items.length > 1 ? t('item_many') : t('item_one')} · ${t('assets_note')}`
-    : t('assets_hint');
+  $('assetsTotal').textContent = fmtMoney(total);
+  $('assetsCount').textContent = `${items.length} ${items.length === 1 ? t('item_one') : t('item_many')} · ${t('assets_note')}`;
   list.innerHTML = items.map(it => `
     <li class="history-item${selIds.has(it.id) ? ' selected' : ''}">
       <button class="history-open" data-open="${it.id}" type="button">
@@ -1086,7 +1281,7 @@ function renderAssets() {
         <img class="history-thumb" src="${it.thumb}" alt="">
         <span class="history-body">
           <strong>${esc(it.data.name)}</strong>
-          <span>${esc(it.data.brand || it.data.category || '')}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
+          <span>${esc(it.data.brand || normCat(it.data.category))}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
         </span>
         <span class="history-value">${fmtMoney(displayValueUsd(it), { compact: true })}${it.customValueUsd != null ? '<span class="asset-own">' + t('yours_badge') + '</span>' : ''}</span>
       </button>
@@ -1115,7 +1310,7 @@ function openPfPicker(action) {
   const listEl = $('pfPickerList');
   listEl.innerHTML = portfolios.filter(p => p.id !== curPortfolio)
     .map(p => `<button type="button" data-pick="${p.id}">${esc(pfName(p))}</button>`).join('')
-    || `<p class="muted" style="margin:0;font-size:13px">${esc(t('no_other_portfolios'))}</p>`;
+    || `<p class="muted" style="margin:0">${esc(t('no_other_portfolios'))}</p>`;
   $('pfPicker').hidden = false;
 }
 function applyBulk(targetPf) {
@@ -1139,22 +1334,25 @@ function renderPfChart() {
   const card = $('pfChartCard');
   if (!card || !window.Chart) return;
   const series = load(LS_EXTRA.series, []);
-  card.hidden = !(assetItems().length > 0 || series.length >= 2);
+  card.hidden = !assetItems().some(r => recPf(r) === curPortfolio);
   if (card.hidden) return;
   let pts = series;
   if (pfRange > 0) {
     const cutoff = new Date(Date.now() - pfRange * 86400000).toISOString().slice(0, 10);
     pts = series.filter(p => p.d >= cutoff);
   }
-  $('pfNote').hidden = pts.length >= 2;
+  const drawable = series.length >= 2;
+  $('pfNote').hidden = drawable;
+  $('pfChartWrap').hidden = $('pfRanges').hidden = !drawable;
+  if (!drawable) { $('pfGain').hidden = true; if (pfChart) { pfChart.destroy(); pfChart = null; } return; }
   document.querySelectorAll('#pfRanges button').forEach(b =>
     b.setAttribute('aria-checked', String(+b.dataset.range === pfRange)));
   const gain = $('pfGain');
   if (pts.length >= 2 && pts[0].v > 0) {
     const pct = Math.round(((pts[pts.length - 1].v - pts[0].v) / pts[0].v) * 100);
     gain.hidden = false;
-    gain.className = `delta ${pct >= 0 ? 'up' : 'down'}`;
-    gain.textContent = `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%`;
+    gain.className = `delta ${pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'}`;
+    gain.textContent = pct === 0 ? t('no_change') : `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%`;
   } else gain.hidden = true;
   const css = getComputedStyle(document.documentElement);
   const accent = css.getPropertyValue('--ok').trim() || '#0a8754';
@@ -1170,8 +1368,8 @@ function renderPfChart() {
       responsive: true, maintainAspectRatio: false,
       plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: ctx => fmtMoneyAxis(ctx.parsed.y, false) } } },
       scales: {
-        x: { grid: { display: false }, ticks: { color: muted, font: { size: 10 }, maxTicksLimit: 6 } },
-        y: { grid: { color: line }, border: { display: false }, ticks: { color: muted, font: { size: 10 }, maxTicksLimit: 4, callback: v => fmtMoneyAxis(v, true) } },
+        x: { grid: { display: false }, ticks: { color: muted, font: { size: 12 }, maxTicksLimit: 6 } },
+        y: { grid: { color: line }, border: { display: false }, ticks: { color: muted, font: { size: 12 }, maxTicksLimit: 4, callback: axisTick } },
       },
     },
   });
@@ -1196,34 +1394,36 @@ function renderHistory() {
   if (!listEl) return;
   // smart filters: category chips derived from the data + sort
   const catCount = {};
-  historyItems.forEach(r => { const c = r.data.category; if (c) catCount[c] = (catCount[c] || 0) + 1; });
-  const cats = Object.entries(catCount).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+  historyItems.forEach(r => { const c = normCat(r.data.category); if (c) catCount[c] = (catCount[c] || 0) + 1; });
+  const cats = CATEGORIES.filter(c => catCount[c]);
   if (histFilter.cat && !cats.includes(histFilter.cat)) histFilter.cat = '';
   const chipsEl = $('catChips');
   if (chipsEl) {
-    chipsEl.innerHTML = `<button class="cat-chip" data-cat="" role="radio" aria-checked="${!histFilter.cat}" type="button">${t('filter_all')}</button>`
+    chipsEl.hidden = cats.length < 2; // one category is not a filter
+    chipsEl.innerHTML = `<button class="cat-chip" data-cat=""" role="radio" aria-checked="${!histFilter.cat}" type="button">${t('filter_all')}</button>`
       + cats.map(c => `<button class="cat-chip" data-cat="${esc(c)}" role="radio" aria-checked="${histFilter.cat === c}" type="button">${esc(c)}</button>`).join('');
   }
   const q = ($('historySearch').value || '').trim().toLowerCase();
   let items = historyItems.filter(it => {
-    if (histFilter.cat && it.data.category !== histFilter.cat) return false;
+    if (histFilter.cat && normCat(it.data.category) !== histFilter.cat) return false;
     if (!q) return true;
     const d = it.data;
-    return [d.name, d.brand, d.category, d.description].filter(Boolean).join(' ').toLowerCase().includes(q);
+    return [d.name, d.brand, d.category, normCat(d.category), d.description].filter(Boolean).join(' ').toLowerCase().includes(q);
   });
   if (histFilter.sort === 'valhi') items = [...items].sort((a, b) => (displayValueUsd(b) || 0) - (displayValueUsd(a) || 0));
   else if (histFilter.sort === 'vallo') items = [...items].sort((a, b) => (displayValueUsd(a) || 0) - (displayValueUsd(b) || 0));
   else if (histFilter.sort === 'name') items = [...items].sort((a, b) => a.data.name.localeCompare(b.data.name));
-  $('historyEmpty').hidden = items.length > 0 || q.length > 0;
+  $('historyEmpty').hidden = historyItems.length > 0;
+  $('historySearchWrap').hidden = $('histSort').hidden = !historyItems.length;
   listEl.innerHTML = items.map(it => `
     <li class="history-item">
       <button class="history-open" data-open="${it.id}" type="button">
         <img class="history-thumb" src="${it.thumb}" alt="">
         <span class="history-body">
           <strong>${esc(it.data.name)}${it.asset ? '<span class="asset-flag" title="In My Assets"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span>' : ''}</strong>
-          <span>${esc(it.data.brand || it.data.category || '')}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
+          <span>${esc(it.data.brand || normCat(it.data.category))}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
         </span>
-        <span class="history-value">${fmtMoney(displayValueUsd(it), { compact: true })}</span>
+        <span class="history-value">${displayValueUsd(it) != null ? fmtMoney(displayValueUsd(it), { compact: true }) : ''}</span>
       </button>
       <button class="history-del" data-del="${it.id}" type="button" aria-label="Delete ${esc(it.data.name)}">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
@@ -1235,24 +1435,29 @@ function renderHistory() {
 }
 
 /* ---------- result rendering ---------- */
-function openResult(rec, { fresh = false } = {}) {
+function openResult(rec) {
   currentRecord = rec;
   renderResult(rec);
   $('resultView').hidden = false;
-  $('savedBadge').hidden = !fresh;
   try { history.pushState({ pl: 'result' }, ''); } catch {}
   $('resultScroll').scrollTop = 0;
 }
+let afterClose = null; // where to go once the result has closed
 function closeResult() {
   $('resultView').hidden = true;
   currentRecord = null;
   if (trendChart) { trendChart.destroy(); trendChart = null; }
-  // reset scan surface for the next capture
-  capturedFull = capturedMid = capturedThumb = null;
-  $('captureImg').hidden = true;
-  $('captureControls').hidden = true;
-  $('vpIdle').hidden = false;
-  renderHistory();
+  resetScan(); // the photo behind this result has been used
+  renderHistory(); renderAssets(); renderHome();
+  const next = afterClose; afterClose = null;
+  if (next) next();
+  else if (!$('scanView').hidden) enterScan();
+}
+/* Leave the result through history, so the browser's Back and the app's Back agree. */
+function leaveResult(then) {
+  afterClose = then || null;
+  if (window.history.state && window.history.state.pl === 'result') window.history.back();
+  else closeResult();
 }
 window.addEventListener('popstate', () => { if (!$('resultView').hidden) closeResult(); });
 
@@ -1305,62 +1510,48 @@ function renderResult(rec, { keepScroll = false } = {}) {
     d.rarity ? [t('rarity'), esc(d.rarity)] : null,
   ].filter(Boolean);
 
+  $('resultTitle').textContent = d.name;
+  // A trend that does not move is said in words, not drawn as a chart.
+  const trendVals = trendSeries(d, range).map(p => p.v).filter(v => v != null);
+  const showTrend = hasTrend && d.est_value_usd != null;
+  const flatTrend = trendVals.length < 2 || Math.max(...trendVals) - Math.min(...trendVals) <= Math.max(...trendVals) * 0.005;
+  const deltaBadge = delta == null ? '' : delta === 0
+    ? `<span class="delta flat">${t('no_change')} ${deltaSfx}</span>`
+    : `<span class="delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}% ${deltaSfx}</span>`;
+  const simPrice = sp => {
+    if (sp.est_price_usd == null) return '';
+    const base = d.est_value_usd; // an identical figure on every card reads as copied, so say what it means
+    if (base && Math.abs(sp.est_price_usd - base) <= base * 0.01) return t('about_same');
+    return '≈ ' + fmtMoney(sp.est_price_usd, { compact: true });
+  };
+  // items already known to have no photo are left out; the rest wait on a neutral tile
+  const simShown = (d.similar_products || []).map((sp, i) => [sp, i]).filter(([sp]) => simImages.get(simKey(sp)) !== null);
+  const sentence = str => String(str).charAt(0).toUpperCase() + String(str).slice(1);
+
   $('resultScroll').innerHTML = `
-    ${rec.sample ? `<p class="sample-note">${esc(t('sample_note'))}</p>` : ''}
-    <div class="card hero-card">
-      <img class="hero-thumb" src="${rec.thumb}" alt="Captured photo">
-      <div class="hero-body">
-        <h2>${esc(d.name)}</h2>
-        <p class="hero-brand">${esc(d.brand || '')}${d.brand && origin ? ' — ' : ''}${esc(origin)}</p>
-        <div class="chip-row">
-          ${rec.verified && rec.verified.source ? `<span class="chip chip-verified">${t('verified_chip')}</span>` : ''}
-          ${d.category ? `<span class="chip chip-accent">${esc(d.category)}</span>` : ''}
-          ${d.variant ? `<span class="chip">${esc(d.variant)}</span>` : ''}
-          ${d.origin_country ? `<span class="chip">${t('from')} ${esc(d.origin_country)}</span>` : ''}
-        </div>
-        <div class="confidence">
-          <div class="bar"><i style="width:${conf}%"></i></div>
-          <small>${conf}${t('match_conf')}${rec.verified && rec.verified.source ? ` · ${t('identity_via')} ${esc(rec.verified.source)}` : ''}</small>
-        </div>
-      </div>
-    </div>
-
-    ${statTiles.length ? `
-    <div class="stat-grid">
-      ${statTiles.map(t => `<div class="stat-tile"><span>${t[0]}</span><strong>${t[1]}</strong></div>`).join('')}
-    </div>` : ''}
-
-    ${(displayValueUsd(rec) != null || rec.asset || hasCond) ? `
+    ${rec.sample ? `<p class="sample-note r-full">${esc(t('sample_note'))}</p>` : ''}
+    <div class="r-col">
     <div class="card value-card">
-      <div class="val-label">
-        <span>${headLabel}</span>
-        ${delta != null ? `<span class="delta ${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% ${deltaSfx}</span>` : ''}
+      <div class="answer">
+        <img class="answer-thumb" src="${rec.thumb}" alt="Scanned photo">
+        <div class="answer-body">
+          <div class="val-label"><span>${headVal != null ? headLabel : t('no_estimate')}</span></div>
+          ${headVal != null ? `<div class="money">${fmtMoney(headVal)}</div>` : ''}
+          ${rec.customValueUsd != null && d.est_value_usd != null
+            ? `<div class="value-range">${t('ai_estimate')} ${fmtMoney(d.est_value_usd)}</div>` : ''}
+          ${rec.customValueUsd == null && !condSel && d.value_low_usd != null && d.value_high_usd != null
+            ? `<div class="value-range">${t('typical_range')} ${fmtMoney(d.value_low_usd)} – ${fmtMoney(d.value_high_usd)}</div>` : ''}
+        </div>
       </div>
-      <div class="money">${fmtMoney(headVal)}</div>
-      ${rec.customValueUsd != null && d.est_value_usd != null
-        ? `<div class="value-range">${t('ai_estimate')} ${fmtMoney(d.est_value_usd)}</div>` : ''}
-      ${rec.customValueUsd == null && !condSel && d.value_low_usd != null && d.value_high_usd != null
-        ? `<div class="value-range">${t('typical_range')} ${fmtMoney(d.value_low_usd)} – ${fmtMoney(d.value_high_usd)}</div>` : ''}
       ${hasCond ? `
       <div class="cond-row">
         <span class="cond-label">${t('by_condition')}</span>
-        <div class="segmented segmented-sm" id="condSeg" role="radiogroup" aria-label="Condition">
+        <div class="segmented" id="condSeg" role="radiogroup" aria-label="Condition">
           <button type="button" data-cond="" role="radio" aria-checked="${!condSel}">${t('as_shown')}</button>
           ${CONDS.filter(c => cv[c[0] + '_usd'] != null).map(c =>
             `<button type="button" data-cond="${c[0]}" role="radio" aria-checked="${condSel === c[0]}">${c[1]}</button>`).join('')}
         </div>
       </div>` : ''}
-      ${rec.enriching ? `<p class="muted p-hint" style="margin:12px 0 0">${t('loading_extras')}</p>` : ''}
-      ${hasTrend && d.est_value_usd != null ? `
-      <div class="chart-wrap"><canvas id="trendCanvas" aria-label="Value trend chart" role="img"></canvas></div>
-      ${(monthlyLen || yearlyAll > 5) ? `
-      <div class="trend-ranges">
-        <div class="segmented segmented-sm" id="trendRanges" role="radiogroup" aria-label="Chart range">
-          ${monthlyLen ? `<button type="button" data-tr="1y" role="radio" aria-checked="${range === '1y'}">1Y</button>` : ''}
-          <button type="button" data-tr="5y" role="radio" aria-checked="${range === '5y'}">5Y</button>
-          ${yearlyAll > 5 ? `<button type="button" data-tr="all" role="radio" aria-checked="${range === 'all'}">10Y</button>` : ''}
-        </div>
-      </div>` : ''}` : ''}
       ${rec.asset ? `
       <div class="own-value">
         <label>${t('your_valuation')}
@@ -1370,8 +1561,48 @@ function renderResult(rec, { keepScroll = false } = {}) {
         </label>
         <small>${t('own_value_hint').replace('{cur}', settings.currency)}</small>
       </div>` : ''}
+    </div>
+
+    <div class="card identity">
+      <h2>${esc(d.name)}</h2>
+      <p class="hero-brand">${esc(d.brand || '')}${d.brand && origin ? ' · ' : ''}${esc(origin)}</p>
+      <div class="chip-row">
+        ${rec.verified && rec.verified.source ? `<span class="chip chip-verified">${t('verified_chip')}</span>` : ''}
+        ${d.category ? `<span class="chip chip-accent">${esc(normCat(d.category))}</span>` : ''}
+        ${d.variant ? `<span class="chip">${esc(d.variant)}</span>` : ''}
+        ${d.origin_country ? `<span class="chip">${t('from')} ${esc(d.origin_country)}</span>` : ''}
+      </div>
+      <div class="confidence">
+        <div class="bar"><i style="width:${conf}%"></i></div>
+        <small>${conf}${t('match_conf')}${rec.verified && rec.verified.source ? ` · ${t('identity_via')} ${esc(rec.verified.source)}` : ''}</small>
+      </div>
+    </div>
+
+    ${statTiles.length ? `
+    <div class="stat-grid">
+      ${statTiles.map(t => `<div class="stat-tile"><span>${t[0]}</span><strong>${t[1]}</strong></div>`).join('')}
     </div>` : ''}
 
+    ${showTrend || rec.enriching ? `
+    <div class="card">
+      <div class="trend-head"><h3>${t('trend_title')}</h3>${showTrend ? deltaBadge : ''}</div>
+      <p class="trend-note">${t('trend_note')}</p>
+      ${rec.enriching ? `<p class="muted p-hint" style="margin:12px 0 0">${t('loading_extras')}</p>` : ''}
+      ${showTrend ? `
+      ${flatTrend ? `<p class="trend-flat">${t('trend_flat')}</p>`
+        : `<div class="chart-wrap"><canvas id="trendCanvas" aria-label="Modelled price trend chart" role="img"></canvas></div>`}
+      ${(monthlyLen || yearlyAll > 5) ? `
+      <div class="trend-ranges">
+        <div class="segmented" id="trendRanges" role="radiogroup" aria-label="Chart range">
+          ${monthlyLen ? `<button type="button" data-tr="1y" role="radio" aria-checked="${range === '1y'}">1Y</button>` : ''}
+          <button type="button" data-tr="5y" role="radio" aria-checked="${range === '5y'}">5Y</button>
+          ${yearlyAll > 5 ? `<button type="button" data-tr="all" role="radio" aria-checked="${range === 'all'}">10Y</button>` : ''}
+        </div>
+      </div>` : ''}` : ''}
+    </div>` : ''}
+    </div>
+
+    <div class="r-col">
     <div class="card">
       <h3>${t('about_product')}</h3>
       <p class="desc-text">${esc(d.description)}</p>
@@ -1409,7 +1640,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
       <label class="field"><span>${t('feedback_label')}</span>
         <input id="feedbackInput" type="text" autocomplete="off" placeholder="${esc(t('feedback_ph'))}">
       </label>
-      <button id="reanalyzeBtn" class="btn btn-primary btn-sm" type="button">
+      <button id="reanalyzeBtn" class="btn btn-ghost btn-sm" type="button">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h4"/><path d="M21 16v-4h-4"/><path d="M3.5 12a8.5 8.5 0 0 1 14.9-4.5L21 10"/><path d="M20.5 12a8.5 8.5 0 0 1-14.9 4.5L3 14"/></svg>
         ${t('reanalyse')}
       </button>
@@ -1432,27 +1663,30 @@ function renderResult(rec, { keepScroll = false } = {}) {
       </button>
     </div>
 
-    ${(d.similar_products && d.similar_products.length) ? `
-    <div>
+    </div>
+
+    ${simShown.length ? `
+    <div class="r-full sim-block">
       <div class="carousel-head"><h3>${t('similar')}</h3><span>${t('ai_estimates')}</span></div>
       <div class="carousel" id="simCarousel">
-        ${d.similar_products.map((s, i) => `
-          <article class="sim-card">
-            <img class="sim-img" id="sim-img-${i}" src="${simPlaceholder(s.name)}" alt="${esc(s.name)}" loading="lazy">
+        ${simShown.map(([sp, i]) => `
+          <article class="sim-card" data-sim="${i}" data-name="${esc(sp.name)}">
+            <div class="sim-img"${simImages.get(simKey(sp)) ? ` style="background-image:url(&quot;${esc(simImages.get(simKey(sp)))}&quot;)"` : ''}></div>
             <div class="sim-body">
-              <strong>${esc(s.name)}</strong>
-              <span class="sim-brand">${esc(s.brand || '')}</span>
-              <span class="sim-price">${fmtMoney(s.est_price_usd, { compact: true })}</span>
-              ${s.relation ? `<span class="sim-rel">${esc(s.relation)}</span>` : ''}
+              <strong>${esc(sp.name)}</strong>
+              <span class="sim-brand">${esc(sp.brand || '')}</span>
+              <span class="sim-price">${simPrice(sp)}</span>
+              ${sp.relation ? `<span class="sim-rel">${esc(sentence(sp.relation))}</span>` : ''}
             </div>
           </article>`).join('')}
       </div>
     </div>` : ''}
 
-    <p class="about-note">${t('identified_on')} ${fmtDate(rec.ts)} · ${t('footer_note')}</p>
+    <p class="about-note r-full">${t('identified_on')} ${fmtDate(rec.ts)} · ${t('footer_note')}</p>
   `;
 
-  if (hasTrend && d.est_value_usd != null) renderTrendChart(d, range);
+  if (showTrend && !flatTrend) renderTrendChart(d, range);
+  else if (trendChart) { trendChart.destroy(); trendChart = null; }
   const trEl = $('trendRanges');
   if (trEl) trEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tr]');
@@ -1556,28 +1790,37 @@ function renderTrendChart(d, range) {
         },
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: muted, font: { size: 11 } } },
+        x: { grid: { display: false }, ticks: { color: muted, font: { size: 12 } } },
         y: { grid: { color: line }, border: { display: false },
-             ticks: { color: muted, font: { size: 11 }, maxTicksLimit: 5, callback: v => fmtMoneyAxis(v, true) } },
+             ticks: { color: muted, font: { size: 12 }, maxTicksLimit: 5, callback: axisTick } },
       },
     },
   });
 }
-function fmtMoneyAxis(v, compactAlways) {
+/* Axis label for one tick. Short form (₹1.4K) only while neighbouring ticks stay distinct;
+   a label equal to the one below it is left blank instead of repeated. */
+function axisTick(v, i, ticks) {
+  const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 0;
+  const label = fmtMoneyAxis(v, true, step);
+  return i > 0 && fmtMoneyAxis(ticks[i - 1].value, true, step) === label ? '' : label;
+}
+function fmtMoneyAxis(v, compactAlways, step = 0) {
   if (v == null) return '';
   const inINR = settings.currency === 'INR';
+  const fine = step > 0 && step < 100; // ticks closer than 100 apart need the full number
   if (inINR) {
     const a = Math.abs(v);
     const r = (n, d) => (Math.round(n * 10 ** d) / 10 ** d).toString();
     if (a >= 1e7) return '₹' + r(v / 1e7, 2) + ' Cr';
     if (a >= 1e5) return '₹' + r(v / 1e5, 2) + ' L';
-    if (compactAlways && a >= 1e3) return '₹' + r(v / 1e3, 1) + 'K';
+    if (compactAlways && a >= 1e3 && !fine) return '₹' + r(v / 1e3, 1) + 'K';
     return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
   }
+  const compact = (compactAlways && !fine && Math.abs(v) >= 1000) || v >= 100000;
   return new Intl.NumberFormat('en-US', {
     style: 'currency', currency: 'USD',
-    notation: (compactAlways || v >= 100000) ? 'compact' : 'standard',
-    maximumFractionDigits: 0,
+    notation: compact ? 'compact' : 'standard',
+    maximumFractionDigits: compact ? 1 : 0,
   }).format(v);
 }
 function hexToRgba(hex, a) {
@@ -1588,34 +1831,56 @@ function hexToRgba(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-/* similar product images: Wikipedia thumbnails with SVG fallback */
-function simPlaceholder(name) {
-  const hues = [210, 160, 25, 275, 340, 95];
-  let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 997;
-  const hue = hues[h % hues.length];
-  const initials = String(name).split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
-  return 'data:image/svg+xml,' + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 132">
-      <rect width="160" height="132" fill="hsl(${hue},42%,90%)"/>
-      <circle cx="80" cy="58" r="30" fill="hsl(${hue},48%,78%)"/>
-      <text x="80" y="67" font-family="sans-serif" font-size="24" font-weight="700" fill="hsl(${hue},45%,34%)" text-anchor="middle">${esc(initials)}</text>
-    </svg>`);
+/* Similar items show a real photo or are not shown at all.
+   Lookup order: the Wikipedia article, then Wikimedia Commons files, for the model's suggested
+   title and then the item's name. Answers are kept for the session, so a re-render does not refetch. */
+const simImages = new Map(); // item name -> image URL, or null when none exists
+const simKey = sp => String(sp.name || '').toLowerCase();
+const WIKI_LOOKUPS = [
+  q => ['https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch=' + encodeURIComponent(q),
+        page => page.thumbnail && page.thumbnail.source],
+  q => ['https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'),
+        page => page.imageinfo && page.imageinfo[0] && /^image\/(jpeg|png|webp)$/.test(page.imageinfo[0].mime || '') && page.imageinfo[0].thumburl],
+];
+/* A real photo of the wrong thing is worse than no photo: the page must share a word with the
+   item, and drawn logos (SVG) do not count as photos. */
+const words = str => String(str || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !['the', 'and', 'for', 'with', 'from', 'file', 'jpg', 'jpeg', 'png'].includes(w));
+const isPhotoOf = (src, title, sp) => !/\.svg/i.test(src) && words(title).some(w => words(sp.name + ' ' + (sp.wiki_image_query || '')).includes(w));
+const imageLoads = url => new Promise(resolve => {
+  const im = new Image();
+  im.onload = () => resolve(im.naturalWidth > 1);
+  im.onerror = () => resolve(false);
+  im.src = url;
+});
+async function findSimImage(sp) {
+  const queries = [...new Set([sp.wiki_image_query, sp.name].filter(Boolean))];
+  for (const lookup of WIKI_LOOKUPS) {
+    for (const q of queries) {
+      try {
+        const [url, pick] = lookup(q);
+        const pages = (await (await fetch(url)).json()).query;
+        const hits = Object.values((pages && pages.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+        for (const page of hits) {
+          const src = pick(page);
+          if (src && isPhotoOf(src, page.title, sp) && await imageLoads(src)) return src;
+        }
+      } catch { /* this source is unreachable: try the next */ }
+    }
+  }
+  return null;
 }
 async function loadSimilarImages(items) {
-  await Promise.allSettled(items.map(async (s, i) => {
-    const q = s.wiki_image_query || s.name;
-    try {
-      const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=480`;
-      const r = await fetch(url);
-      const j = await r.json();
-      const pages = j.query && j.query.pages;
-      if (!pages) return;
-      const page = Object.values(pages)[0];
-      const src = page && page.thumbnail && page.thumbnail.source;
-      const el = $(`sim-img-${i}`);
-      if (src && el) el.src = src;
-    } catch { /* placeholder stays */ }
+  await Promise.allSettled(items.map(async (sp, i) => {
+    const key = simKey(sp);
+    if (!simImages.has(key)) simImages.set(key, await findSimImage(sp));
+    const card = document.querySelector(`.sim-card[data-sim="${i}"]`);
+    if (!card || simKey({ name: card.dataset.name }) !== key) return; // another result is on screen now
+    const src = simImages.get(key);
+    if (src) card.querySelector('.sim-img').style.backgroundImage = `url("${src}")`;
+    else card.remove();
   }));
+  const row = $('simCarousel');
+  if (row && !row.querySelector('.sim-card')) row.closest('.sim-block').remove(); // nothing with a photo: no section
 }
 
 /* ---------- re-analysis & extra photos ---------- */
@@ -1685,7 +1950,7 @@ All photos show the same single item from different angles. Correct and refine t
 }
 
 /* ---------- chat ---------- */
-const CHAT_SYSTEM = () => `You are Valuater's assistant: a product identification and valuation expert, like Google Lens in chat form. Help users identify products from descriptions, estimate current market and resale values, explain price trends over recent years, and compare similar products. Give amounts in USD and INR when helpful (1 USD is about ₹${fx.rate.toFixed(1)}). Be concise and friendly: short paragraphs, no markdown syntax, no headers. If a photo would improve identification, ask for one; the user can attach photos in this chat.` + langDirective();
+const CHAT_SYSTEM = () => `You are Valuater's assistant: an item identification and valuation expert, like Google Lens in chat form. Help users identify products from descriptions, estimate current market and resale values, explain price trends over recent years, and compare similar products. Give amounts in USD and INR when helpful (1 USD is about ₹${fx.rate.toFixed(1)}). Be concise and friendly: short paragraphs, no markdown syntax, no headers. If a photo would improve identification, ask for one; the user can attach photos in this chat.` + langDirective();
 
 function persistChat() { chatMsgs = chatMsgs.slice(-60); save(LS.chat, chatMsgs); }
 function scrollChatToEnd() { window.scrollTo(0, document.body.scrollHeight); }
@@ -1712,6 +1977,7 @@ function renderChat() {
     `<div class="msg bot">${t('chat_welcome')}</div>`
     + chatMsgs.map(chatMsgHtml).join('')
     + (chatBusy ? `<div class="msg bot"><span class="typing"><i></i><i></i><i></i></span></div>` : '');
+  $('newChatBtn').hidden = !chatMsgs.length || chatBusy;
 }
 function updateSendBtn() { $('chatSendBtn').disabled = chatBusy; }
 function clearChatAttachment() {
@@ -1782,9 +2048,7 @@ function bindEvents() {
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
   $('avatarBtn').addEventListener('click', () => showView('settingsView'));
 
-  // currency toggles
-  document.querySelectorAll('.currency-toggle button').forEach(b =>
-    b.addEventListener('click', () => { settings.currency = b.dataset.currency; persistSettings(); applyCurrency(); }));
+  // currency
   document.querySelectorAll('[data-set-currency]').forEach(b =>
     b.addEventListener('click', () => { settings.currency = b.dataset.setCurrency; persistSettings(); applyCurrency(); }));
 
@@ -1798,7 +2062,7 @@ function bindEvents() {
   $('shutterBtn').addEventListener('click', capturePhoto);
   $('flipBtn').addEventListener('click', flipCamera);
   $('retakeBtn').addEventListener('click', retake);
-  $('identifyBtn').addEventListener('click', analyze);
+  $('identifyBtn').addEventListener('click', analyze); // only shown after a failed scan, as Try again
   const pickFile = () => $('fileInput').click();
   $('uploadBtn').addEventListener('click', pickFile);
   $('uploadBtn2').addEventListener('click', pickFile);
@@ -1825,8 +2089,7 @@ function bindEvents() {
       const rec = historyItems.find(x => x.id === open.dataset.open);
       if (rec) openResult(rec);
     } else if (un) {
-      const rec = historyItems.find(x => x.id === un.dataset.unasset);
-      if (rec) { rec.asset = false; persistHistory(); renderAssets(); toast(t('toast_removed_asset')); }
+      unsaveAssets([un.dataset.unasset], t('toast_removed_asset'));
     }
   });
 
@@ -1835,6 +2098,13 @@ function bindEvents() {
   $('openSampleBtn').addEventListener('click', openSample);
   $('openChatBtn').addEventListener('click', () => showView('chatView'));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showView('homeView')));
+  document.querySelectorAll('[data-go-scan]').forEach(b => b.addEventListener('click', () => showView('scanView')));
+  $('scanAnotherBtn').addEventListener('click', () => leaveResult(() => showView('scanView')));
+  $('newChatBtn').addEventListener('click', () => {
+    const old = chatMsgs;
+    chatMsgs = []; persistChat(); renderChat();
+    toast(t('chat_cleared'), { label: t('undo'), run: () => { chatMsgs = old; persistChat(); renderChat(); scrollChatToEnd(); } });
+  });
 
   // language
   $('langSelect').addEventListener('change', e => {
@@ -1864,13 +2134,13 @@ function bindEvents() {
     const np = e.target.closest('[data-newpf]');
     const pc = e.target.closest('[data-pf]');
     if (np) {
-      const name = prompt(t('portfolio_name_prompt'));
-      if (name && name.trim()) {
-        const p = { id: newId(), name: name.trim() };
+      askSheet({ title: t('portfolio_name_prompt'), input: true, ok: t('create') }).then(name => {
+        if (!name) return;
+        const p = { id: newId(), name };
         portfolios.push(p); savePortfolios();
         curPortfolio = p.id;
         exitSelMode();
-      }
+      });
       return;
     }
     if (pc) { curPortfolio = pc.dataset.pf; exitSelMode(); }
@@ -1878,20 +2148,18 @@ function bindEvents() {
   $('bulkMove').addEventListener('click', () => openPfPicker('move'));
   $('bulkCopy').addEventListener('click', () => openPfPicker('copy'));
   $('bulkDelete').addEventListener('click', () => {
-    const n = selIds.size;
-    historyItems.forEach(r => { if (selIds.has(r.id)) r.asset = false; });
-    persistHistory();
+    const ids = [...selIds];
     exitSelMode();
-    toast(`${n} ${t('removed_bulk')}`);
+    unsaveAssets(ids, `${ids.length} ${t('removed_bulk')}`);
   });
   $('pfPickerCancel').addEventListener('click', () => { pendingBulk = null; $('pfPicker').hidden = true; });
   $('pfPickerNew').addEventListener('click', () => {
-    const name = prompt(t('portfolio_name_prompt'));
-    if (name && name.trim()) {
-      const p = { id: newId(), name: name.trim() };
+    askSheet({ title: t('portfolio_name_prompt'), input: true, ok: t('create') }).then(name => {
+      if (!name) return;
+      const p = { id: newId(), name };
       portfolios.push(p); savePortfolios();
       applyBulk(p.id);
-    }
+    });
   });
   $('pfPickerList').addEventListener('click', e => {
     const b = e.target.closest('[data-pick]');
@@ -1918,8 +2186,7 @@ function bindEvents() {
       const rec = historyItems.find(x => x.id === open.dataset.open);
       if (rec) openResult(rec);
     } else if (del) {
-      historyItems = historyItems.filter(x => x.id !== del.dataset.del);
-      persistHistory(); renderHistory(); toast(t('toast_removed'));
+      removeRecords([del.dataset.del], t('toast_removed'));
     }
   });
 
@@ -1930,10 +2197,7 @@ function bindEvents() {
   });
 
   // result
-  $('resultBackBtn').addEventListener('click', () => {
-    if (window.history.state && window.history.state.pl === 'result') window.history.back();
-    else closeResult();
-  });
+  $('resultBackBtn').addEventListener('click', () => leaveResult());
 
   // settings: API key
   $('apiKeyToggle').addEventListener('click', () => {
@@ -1973,11 +2237,11 @@ function bindEvents() {
   });
   $('exportCsvBtn').addEventListener('click', () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Portfolio', 'In assets', 'AI value (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];
+    const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Collection', 'In assets', 'AI value (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];
     historyItems.forEach(r => {
       const d = r.data, dv = displayValueUsd(r);
       rows.push([
-        d.name, d.brand, d.category, d.variant, d.model_number, d.release_year,
+        d.name, d.brand, normCat(d.category), d.variant, d.model_number, d.release_year,
         r.asset ? pfName(portfolios.find(p => p.id === recPf(r)) || portfolios[0]) : '',
         r.asset ? 'yes' : 'no',
         d.est_value_usd ?? '', r.customValueUsd != null ? Math.round(r.customValueUsd) : '',
@@ -1989,17 +2253,16 @@ function bindEvents() {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'valuater-collection.csv';
+    a.download = 'valuater-assets.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
 
   $('clearHistoryBtn').addEventListener('click', () => {
     if (!historyItems.length) { toast('History is already empty'); return; }
-    if (confirm(t('confirm_clear'))) {
-      historyItems = historyItems.filter(r => r.asset);
-      persistHistory(); renderHistory(); toast(t('toast_cleared'));
-    }
+    askSheet({ title: t('clear_title'), message: t('clear_msg'), ok: t('clear_ok'), danger: true }).then(yes => {
+      if (yes) removeRecords(historyItems.filter(r => !r.asset).map(r => r.id), t('toast_cleared'));
+    });
   });
 
   $('signOutBtn').addEventListener('click', signOut);
@@ -2009,9 +2272,8 @@ function bindEvents() {
 }
 function updateApiKeyStatus() {
   const s = $('apiKeyStatus');
-  if (settings.apiKey) { s.textContent = 'Active'; s.className = 'pill pill-ok'; }
-  else if (CONFIG.GEMINI_API_KEY) { s.textContent = 'Site default'; s.className = 'pill pill-ok'; }
-  else { s.textContent = 'Not set'; s.className = 'pill pill-warn'; }
+  if (settings.apiKey) { s.textContent = t('key_active'); s.className = 'pill pill-ok'; }
+  else { s.textContent = t('optional'); s.className = 'pill pill-neutral'; } // no key is the normal state, not a fault
 }
 
 /* ---------- init ---------- */

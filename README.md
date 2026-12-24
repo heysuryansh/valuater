@@ -10,36 +10,38 @@ Point your camera at a collectible, an artwork or any product. Valuater names it
 
 | | What you can do | Needs |
 |---|---|---|
-| **Sample scan** | Open a complete saved result: identity, value, range, trend, similar items | Nothing |
+| **Sample result** | Open a complete saved result: identity, value, range, trend, similar items | Nothing |
 | **Scan** | Use the camera or upload a photo, then identify it | Nothing |
 | **Barcode check** | A barcode in the photo is read on your device and checked against open product databases | Nothing extra |
 | **AI chat** | Describe an item or attach a photo and ask about it | Nothing |
-| **My Assets** | Save scans, group them into portfolios, set your own valuation, see the total | Nothing |
+| **My Assets** | Save scans, group them into collections, set your own valuation, see the total | Nothing |
 | **Currency and language** | Rupees or dollars, English or Hindi | Nothing |
 
 The sample is a real saved result, not mock data: a photo of *The Starry Night* (public domain) scanned on 17 Dec 2026 with the note "museum-shop poster print, 60 x 90 cm, unframed".
 
 ## Scan your own items
 
-Open **Scan**, point, capture, and press **Identify product**. There is no key to set up: the site uses a small hosted function that holds one.
+Open **Scan**, point and capture. The result opens by itself, and **Retake** cancels a scan in progress. There is no key to set up: the site uses a small hosted function that holds one.
 
-That shared key has a daily free quota. If scans stop working late in the day, add your own free key from [aistudio.google.com](https://aistudio.google.com/app/apikey) under **Settings**, **Recognition engine**.
+That shared key has a daily free quota. If scans stop working late in the day, add your own free key from [aistudio.google.com](https://aistudio.google.com/app/apikey) under **Settings**, **Your own Gemini key**.
 
 ## Design decisions
 
-- **Camera first.** The scan screen is one viewfinder and one button. Everything else waits until there is a result.
+- **Camera first.** Scan is the one yellow action on Home and the centre tab. The camera opens on entry once you have allowed it, and a capture goes straight to the answer.
+- **Value first.** A result opens on the value and its range, next to the photo. Save and Scan another stay pinned at the bottom.
+- **Undo, not confirm.** Deleting a scan takes one tap and can be undone for six seconds.
 - **A result before a sign-up.** The sample scan shows the whole report with no key and no account, so you know what you get before you set anything up.
 - **Say that it is an estimate.** Values come from an AI model, not from sales records. The app labels them as estimates and lets you replace any value with your own.
 - **Verify what can be verified.** A barcode is read on the device and matched against open product databases, and the match is shown as verified. Everything else is marked as the model's best reading, with a confidence figure.
 - **Fast answer first, detail after.** Identity and value arrive first. The price trend and similar items load after the result is already on screen.
-- **Your collection stays with you.** Scans and portfolios live in your browser. There is no account, and the only server is a function that passes a scan to Gemini without storing it.
+- **Your collection stays with you.** Scans and collections live in your browser. There is no account, and the only server is a function that passes a scan to Gemini without storing it.
 
 ## What leaves your browser
 
 - **The photo you scan and your questions** go to Google's Gemini API, through a function on Vercel that adds the key and stores nothing.
 - **A barcode number**, when one is found, goes to open product databases.
-- **Names of similar items** go to Wikipedia to fetch a picture.
-- **Nothing else.** History, portfolios, settings and the key are stored only in your browser. The exchange rate and the Inter Tight font are fetched without any of your data.
+- **Names of similar items** go to Wikipedia and Wikimedia Commons to fetch a photo. An item with no photo is left out.
+- **Nothing else.** History, collections, settings and the key are stored only in your browser. The exchange rate and the Inter Tight font are fetched without any of your data.
 
 ## Known limits
 
