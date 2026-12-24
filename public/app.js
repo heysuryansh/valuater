@@ -1846,10 +1846,21 @@ const PHOTO_SOURCES = [
   { url: q => 'https://api.openverse.org/v1/images/?page_size=3&q=' + encodeURIComponent(q),
     hits: j => (j.results || []).map(p => [p.title, p.thumbnail || p.url]) },
 ];
-/* A real photo of the wrong thing is worse than no photo: the page must share a word with the
-   item, and drawn logos (SVG) do not count as photos. */
+/* A real photo of the wrong thing is worse than no photo, so a hit must be about this item:
+   - a name with a model number (F-91W, AE-1200W) needs that number in the page title;
+   - any other name needs two of its words there (one, for a one-word name);
+   - drawn logos (SVG) do not count as photos. */
 const words = str => String(str || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !['the', 'and', 'for', 'with', 'from', 'file', 'jpg', 'jpeg', 'png'].includes(w));
-const isPhotoOf = (src, title, sp) => !/\.svg/i.test(src) && words(title).some(w => words(sp.name + ' ' + (sp.wiki_image_query || '')).includes(w));
+const compact = str => String(str || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const nameStem = name => String(name || '').replace(/([A-Za-z]*-?\d+[A-Za-z]?)[A-Za-z-]*$/, '$1'); // A158WA -> A158W
+function isPhotoOf(src, title, sp) {
+  if (/\.svg/i.test(src)) return false;
+  const models = words(nameStem(sp.name).replace(/-/g, '')).filter(w => /\p{L}/u.test(w) && /\d/.test(w));
+  if (models.length) return models.every(m => compact(title).includes(m));
+  const got = words(title);
+  const shared = [...new Set(words(sp.name + ' ' + (sp.wiki_image_query || '')))].filter(w => got.some(g => g.startsWith(w) || w.startsWith(g)));
+  return shared.length >= Math.min(2, new Set(words(sp.name)).size);
+}
 const imageLoads = url => new Promise(resolve => {
   const im = new Image();
   im.onload = () => resolve(im.naturalWidth > 1);
@@ -1857,8 +1868,7 @@ const imageLoads = url => new Promise(resolve => {
   im.src = url;
 });
 async function findSimImage(sp) {
-  const stem = String(sp.name || '').replace(/([A-Za-z]*-?\d+[A-Za-z]?)[A-Za-z-]*$/, '$1'); // drop the variant suffix
-  const queries = [...new Set([sp.wiki_image_query, sp.name, stem].filter(Boolean))];
+  const queries = [...new Set([sp.wiki_image_query, sp.name, nameStem(sp.name)].filter(Boolean))];
   for (const source of PHOTO_SOURCES) {
     for (const q of queries) {
       try {
