@@ -19,10 +19,18 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script src="chart.umd.js?v=__BUILD__" defer></script>
-<script src="sample.js?v=__BUILD__" defer></script>
 <link rel="stylesheet" href="styles.css?v=__BUILD__">
+<!-- the font must not hold up the first paint: text shows in the system font, then swaps -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap"></noscript>
+<script>
+  // the saved theme, applied before the first paint so a dark-mode user never sees a white flash
+  try {
+    var th = (JSON.parse(localStorage.getItem('pl_settings')) || {}).theme || 'light';
+    if (th === 'system') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = th;
+  } catch (e) {}
+</script>
 </head>
 <body>
 <div id="app" class="app">
@@ -71,7 +79,8 @@
   </section>
 
   <!-- ============ SHELL ============ -->
-  <div id="shell" class="shell" hidden>
+  <!-- visible from the first paint, before any script has run; the sign-in view hides it on hosted copies -->
+  <div id="shell" class="shell">
     <header class="topbar">
       <div class="topbar-brand">
         <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#FFF083"/><g fill="none" stroke="#222222" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 22v-4a4 4 0 0 1 4-4h4"/><path d="M42 14h4a4 4 0 0 1 4 4v4"/><path d="M50 42v4a4 4 0 0 1-4 4h-4"/><path d="M22 50h-4a4 4 0 0 1-4-4v-4"/><path d="M24 26l8 14 8-14" stroke-width="5"/></g></svg>
