@@ -56,8 +56,11 @@ async function pokemonRow(id, exact) {
     usd: pr.usd, url: pr.url || 'https://www.tcgdex.net', img: c.image ? c.image + '/low.webp' : null, comparable: exact, setName: c.set && c.set.name };
 }
 async function pokemonRows(d) {
-  const list = await mkJson('https://api.tcgdex.net/v2/en/cards?name=' + enc(d.card_name || d.name));
+  const asked = d.card_name || d.name;
+  let list = await mkJson('https://api.tcgdex.net/v2/en/cards?name=' + enc(asked));
   if (!Array.isArray(list) || !list.length) return [];
+  const sameName = list.filter(c => mkWords(c.name).join(' ') === mkWords(asked).join(' ')); // the search also returns names that only contain it
+  if (sameName.length) list = sameName;
   const want = mkNum(d.card_number);
   const byNum = want ? list.filter(c => mkNum(c.localId) === want) : [];
   const pool = (byNum.length ? byNum : list).slice(0, byNum.length ? 6 : 3);
