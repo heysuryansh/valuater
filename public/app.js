@@ -55,7 +55,7 @@ const FX_TTL = 12 * 60 * 60 * 1000; // 12h cache
 const LS_EXTRA = { portfolios: 'pl_portfolios', series: 'pl_series', cam: 'pl_cam_ok' };
 
 /* ---------- state ---------- */
-let settings = { currency: 'INR', theme: 'system', apiKey: '', clientId: '', lang: 'en' };
+let settings = { currency: 'INR', theme: 'light', apiKey: '', clientId: '', lang: 'en' }; // light unless the user picks Dark or Auto
 let user = null;
 let historyItems = [];
 let fx = { rate: FX_FALLBACK, ts: 0, live: false };
@@ -105,14 +105,14 @@ const I18N = {
     static_sub: 'Open the sample result, or add a free Gemini key to scan your own items.',
     
     static_account: 'No account. Everything stays in this browser.',
-    sample_card: 'Sample result', sample_card_sub: 'See a full result before you scan',
+    sample_card: 'See a sample result', sample_card_sub: 'A full result, before you scan',
     sample_note: 'Sample result. A saved scan of this photo with the note “museum-shop poster print, 60 x 90 cm, unframed”. Values are AI estimates, not appraisals.',
     tab_home: 'Home', tab_history: 'History', tab_assets: 'Assets', tab_settings: 'Settings',
     overview: 'Your assets', portfolio_value: 'Total value', saved_assets: 'Saved', total_scans: 'Scans',
     scan_card: 'Scan', scan_card_sub: 'Identify with your camera', chat_card: 'Ask about an item', chat_card_sub: 'Describe it or attach a photo',
     scan_title: 'Scan', chat_title: 'Ask Valuater',
-    greet_morning: 'Good morning', greet_afternoon: 'Good afternoon', greet_evening: 'Good evening', greet_late: 'Up late',
-    guest_name: 'explorer', welcome_sub: 'Point, capture and know what it\u2019s worth.',
+    
+    welcome_sub: 'Point your camera at anything you collect. See its name, its value and how the price has moved.',
     guest_sub: 'Browse freely. Sign in with Google to unlock AI scan and chat.',
     vp_idle: 'Point your camera at an item.<br>You get its name and value in seconds.',
     turn_on_camera: 'Turn on camera', upload_instead: 'Upload a photo instead', try_again: 'Try again',
@@ -120,18 +120,18 @@ const I18N = {
     scan_tip: 'Works best with one item, centred and well lit.',
     identifying: 'Scanning…', bc_verifying: 'Barcode found, checking…', reading: 'Reading the details\u2026',
     search_ph: 'Search scans\u2026',
-    history_empty: 'No scans yet.<br>Items you scan will appear here.', no_results: 'No results for',
+    history_empty: 'Items you scan will appear here.', no_results: 'No results for',
     total_portfolio: 'Total value',
-    assets_empty: 'Nothing saved yet.<br>Scan an item and tap <strong>Save to Assets</strong>.',
+    assets_empty: 'Scan an item and tap <strong>Save to Assets</strong>.',
     item_one: 'item', item_many: 'items', assets_note: 'AI estimates and your own valuations',
     
     chat_welcome: 'Hi! Describe an item, paste details or attach a photo. I will name it and estimate its value. You can also ask about prices and trends.',
     chat_ph: 'e.g. Vintage HMT Janata watch, steel dial\u2026',
     preferences: 'Preferences', currency: 'Currency', appearance: 'Appearance', appearance_sub: 'Theme for the app',
     theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
-    data_section: 'Data', export_history: 'Export history (JSON)', clear_history: 'Clear history',
+    data_section: 'Your data', export_history: 'Export history', clear_history: 'Clear history',
     sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
-    about_note: 'Valuater v2.7 · Values and trends are AI estimates, not financial advice. History, keys and preferences stay in this browser only.',
+    about_note: 'Valuater v2.9 · Values and trends are AI estimates, not financial advice. No account: history, keys and preferences stay in this browser.',
     save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
     by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
@@ -146,6 +146,16 @@ const I18N = {
     notes_fields: 'Your notes & fields', notes: 'Notes', notes_ph: 'Condition, where you saw it, asking price\u2026',
     add_field: 'Add a field',
     own_value_hint: 'Amount in {cur}. Shown in My Assets and in lists. Clear it to go back to the AI estimate.',
+    ev_title: 'Market evidence', ev_checking: 'Checking sources…', ev_own: 'Your records',
+    ev_none: 'No public price record matched this item. The range above is an AI estimate.',
+    ev_context: 'These records are context about the maker, not prices for this exact item. The range above is an AI estimate.',
+    ev_ambiguous: 'More than one printing matches this card, so no single price is set. Open a row to see which one is yours.',
+    ev_match: 'Market price for this card', ev_range: 'Matching records', ev_use: 'Use as my value', ev_used: 'Value set from market evidence',
+    ev_failed: 'Could not reach:', ev_lookup: 'Look up this artist',
+    mk_title: 'Collectible cards', mk_updated: 'Market prices, updated', mk_note: 'TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.',
+    import_records: 'Import price records', import_records_sub: 'CSV with title or artist, price, and optionally currency and year. Stays in this browser.',
+    remove_records: 'Remove price records', records_none: 'No price records to remove', records_removed: 'Price records removed',
+    records_added: 'price records ready', records_skipped: 'rows without a price skipped', records_norate: 'no exchange rate for', records_bad: 'That CSV needs a price column and a title or artist column',
     similar: 'Similar items', ai_estimates: 'AI estimates',
     launch_price: 'Launch price', released: 'Released', demand: 'Demand', rarity: 'Rarity',
     from: 'From', match_conf: '% match confidence', identity_via: 'identity via', identified_on: 'Identified on',
@@ -174,7 +184,7 @@ const I18N = {
     portfolio_over_time: 'Value over time', range_all: 'All',
     pf_note: 'Value is recorded once a day as your assets change. Check back tomorrow to see the line move.',
     sort_newest: 'Newest', sort_value_high: 'Highest value', sort_value_low: 'Lowest value', sort_name: 'Name A-Z',
-    export_csv: 'Export assets (CSV)', filter_all: 'All',
+    export_csv: 'Export assets', filter_all: 'All',
     sfx_1y: '\u00b7 1 yr', sfx_10y: '\u00b7 10 yr', yours_badge: 'yours',
     cam_secure: 'Camera needs a secure connection (HTTPS). Open the deployed URL of this app, then try again.',
     cam_denied: 'Camera permission was denied. Allow camera access for this site in your browser settings, then retry.',
@@ -183,9 +193,9 @@ const I18N = {
     assets_title: 'My Assets',
     tab_scan: 'Scan',
     scan_hero: 'Scan an item',
-    scan_hero_sub: 'Point your camera or upload a photo',
+    scan_hero_sub: 'or upload a photo',
     search_assets_ph: 'Search assets…',
-    assets_empty_pf: 'Nothing in this collection yet.',
+    assets_empty_pf: 'Save a scan here, or move assets in from another collection.',
     clear_title: 'Clear scan history?',
     clear_msg: 'Scans saved to My Assets are kept.',
     clear_ok: 'Clear history',
@@ -199,13 +209,21 @@ const I18N = {
     key_active: 'Active',
     key_title: 'Your own Gemini key',
     save_key: 'Save key',
-    key_help: 'Scans work without a key. To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.',
+    key_help: 'To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.',
     trend_title: 'Price trend',
     trend_note: 'Modelled by AI, not from sales records',
     trend_flat: 'No price change modelled over this period.',
     no_change: 'No change',
     about_same: 'About the same price',
     scan_failed: 'The scan did not work. Please try again.',
+    home_title: 'What is it worth?',
+    recent: 'Recent scans',
+    see_all: 'See all',
+    history_empty_title: 'No scans yet',
+    assets_empty_title: 'Nothing saved yet',
+    assets_empty_pf_title: 'This collection is empty',
+    scanning_section: 'Scanning',
+    key_sub: 'Scans work without one',
   },
   hi: {
     no_estimate: 'इस वस्तु का मूल्य अनुमान नहीं है',
@@ -213,8 +231,8 @@ const I18N = {
     overview: 'आपकी संपत्ति', portfolio_value: 'कुल मूल्य', saved_assets: 'सहेजी गईं', total_scans: 'स्कैन',
     scan_card: '\u0938\u094d\u0915\u0948\u0928 \u0915\u0930\u0947\u0902', scan_card_sub: '\u0915\u0948\u092e\u0930\u0947 \u0938\u0947 \u0909\u0924\u094d\u092a\u093e\u0926 \u092a\u0939\u091a\u093e\u0928\u0947\u0902', chat_card: 'किसी वस्तु के बारे में पूछें', chat_card_sub: 'विवरण लिखें या फोटो जोड़ें',
     scan_title: '\u0938\u094d\u0915\u0948\u0928', chat_title: '\u0935\u0948\u0932\u094d\u092f\u0942\u090f\u091f\u0930 \u0938\u0947 \u092a\u0942\u091b\u0947\u0902',
-    greet_morning: '\u0938\u0941\u092a\u094d\u0930\u092d\u093e\u0924', greet_afternoon: '\u0928\u092e\u0938\u094d\u0924\u0947', greet_evening: '\u0936\u0941\u092d \u0938\u0902\u0927\u094d\u092f\u093e', greet_late: '\u0926\u0947\u0930 \u0930\u093e\u0924',
-    guest_name: '\u0905\u0924\u093f\u0925\u093f', welcome_sub: '\u0915\u0948\u092e\u0930\u093e \u0926\u093f\u0916\u093e\u090f\u0901, \u0915\u0948\u092a\u094d\u091a\u0930 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0938\u0939\u0940 \u0915\u0940\u092e\u0924 \u091c\u093e\u0928\u0947\u0902\u0964',
+    
+    welcome_sub: 'जो भी आप संग्रह करते हैं, उस पर कैमरा रखें। उसका नाम, कीमत और कीमत का उतार-चढ़ाव देखें।',
     guest_sub: '\u092c\u0947\u091d\u093f\u091d\u0915 \u0926\u0947\u0916\u0947\u0902\u0964 \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
     vp_idle: 'वस्तु पर कैमरा रखें।<br>कुछ ही सेकंड में नाम और कीमत मिलेगी।',
     turn_on_camera: '\u0915\u0948\u092e\u0930\u093e \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', upload_instead: '\u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902', try_again: '\u092b\u093f\u0930 \u0938\u0947 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902',
@@ -222,18 +240,18 @@ const I18N = {
     scan_tip: 'एक वस्तु, बीच में और अच्छी रोशनी में सबसे अच्छे नतीजे मिलते हैं।',
     identifying: 'स्कैन हो रहा है…', bc_verifying: '\u092c\u093e\u0930\u0915\u094b\u0921 \u092e\u093f\u0932\u093e, \u0938\u0924\u094d\u092f\u093e\u092a\u0928 \u0939\u094b \u0930\u0939\u093e \u0939\u0948\u2026', reading: '\u0935\u093f\u0935\u0930\u0923 \u092a\u095d\u0947 \u091c\u093e \u0930\u0939\u0947 \u0939\u0948\u0902\u2026',
     search_ph: '\u0938\u094d\u0915\u0948\u0928 \u0916\u094b\u091c\u0947\u0902\u2026',
-    history_empty: 'अभी कोई स्कैन नहीं।<br>स्कैन की गई वस्तुएँ यहाँ दिखेंगी।', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
+    history_empty: 'स्कैन की गई वस्तुएँ यहाँ दिखेंगी।', no_results: '\u0915\u094b\u0908 \u092a\u0930\u093f\u0923\u093e\u092e \u0928\u0939\u0940\u0902:',
     total_portfolio: 'कुल मूल्य',
-    assets_empty: 'अभी कुछ सहेजा नहीं गया।<br>कोई वस्तु स्कैन करें और <strong>संपत्ति में सहेजें</strong> दबाएँ।',
+    assets_empty: 'कोई वस्तु स्कैन करें और <strong>संपत्ति में सहेजें</strong> दबाएँ।',
     item_one: '\u0935\u0938\u094d\u0924\u0941', item_many: '\u0935\u0938\u094d\u0924\u0941\u090f\u0901', assets_note: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u0914\u0930 \u0906\u092a\u0915\u0947 \u0905\u092a\u0928\u0947 \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928',
     
     chat_welcome: 'नमस्ते! किसी वस्तु का विवरण लिखें या फोटो जोड़ें। मैं उसे पहचानकर कीमत का अनुमान दूँगा। कीमतों और ट्रेंड पर सवाल भी पूछ सकते हैं।',
     chat_ph: '\u091c\u0948\u0938\u0947: \u0935\u093f\u0902\u091f\u0947\u091c HMT \u091c\u0928\u0924\u093e \u0918\u0921\u093c\u0940, \u0938\u094d\u091f\u0940\u0932 \u0921\u093e\u092f\u0932\u2026',
     preferences: '\u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915\u0924\u093e\u090f\u0901', currency: '\u092e\u0941\u0926\u094d\u0930\u093e', appearance: '\u0926\u093f\u0916\u093e\u0935\u091f', appearance_sub: '\u0910\u092a \u0915\u0940 \u0925\u0940\u092e',
     theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
-    data_section: '\u0921\u0947\u091f\u093e', export_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0928\u093f\u0930\u094d\u092f\u093e\u0924 \u0915\u0930\u0947\u0902 (JSON)', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
+    data_section: 'आपका डेटा', export_history: 'इतिहास निर्यात करें', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
     sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    about_note: 'Valuater v2.7 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। इतिहास और प्राथमिकताएँ केवल इसी ब्राउज़र में रहती हैं।',
+    about_note: 'Valuater v2.9 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास और प्राथमिकताएँ इसी ब्राउज़र में रहती हैं।',
     save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
     by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
@@ -248,6 +266,16 @@ const I18N = {
     notes_fields: '\u0906\u092a\u0915\u0947 \u0928\u094b\u091f\u094d\u0938 \u0914\u0930 \u095e\u0940\u0932\u094d\u0921', notes: '\u0928\u094b\u091f\u094d\u0938', notes_ph: '\u0938\u094d\u0925\u093f\u0924\u093f, \u0915\u0939\u093e\u0901 \u0926\u0947\u0916\u093e, \u092e\u093e\u0901\u0917\u0940 \u0917\u0908 \u0915\u0940\u092e\u0924\u2026',
     add_field: '\u095e\u0940\u0932\u094d\u0921 \u091c\u094b\u0921\u093c\u0947\u0902',
     own_value_hint: '\u0930\u093e\u0936\u093f {cur} \u092e\u0947\u0902\u0964 \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0914\u0930 \u0938\u0942\u091a\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u0926\u093f\u0916\u0947\u0917\u0940\u0964 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u092a\u0930 \u0932\u094c\u091f\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0916\u093e\u0932\u0940 \u0915\u0930\u0947\u0902\u0964',
+    ev_title: 'बाज़ार के प्रमाण', ev_checking: 'स्रोत जाँच रहे हैं…', ev_own: 'आपके रिकॉर्ड',
+    ev_none: 'इस वस्तु के लिए कोई सार्वजनिक मूल्य रिकॉर्ड नहीं मिला। ऊपर की रेंज एआई अनुमान है।',
+    ev_context: 'ये रिकॉर्ड कलाकार के बारे में संदर्भ हैं, इसी वस्तु के दाम नहीं। ऊपर की रेंज एआई अनुमान है।',
+    ev_ambiguous: 'इस कार्ड की एक से ज़्यादा छपाई मिलती है, इसलिए एक दाम तय नहीं किया गया। अपनी छपाई देखने के लिए कोई पंक्ति खोलें।',
+    ev_match: 'इस कार्ड का बाज़ार मूल्य', ev_range: 'मिलते रिकॉर्ड', ev_use: 'मेरा मूल्य बनाएँ', ev_used: 'मूल्य बाज़ार के प्रमाण से लिया गया',
+    ev_failed: 'इन तक पहुँच नहीं हुई:', ev_lookup: 'इस कलाकार को खोजें',
+    mk_title: 'संग्रहणीय कार्ड', mk_updated: 'बाज़ार मूल्य, अपडेट', mk_note: 'TCGplayer के बाज़ार मूल्य, TCGdex और Scryfall से। स्रोत के लिए कार्ड पर टैप करें।',
+    import_records: 'मूल्य रिकॉर्ड आयात करें', import_records_sub: 'CSV जिसमें शीर्षक या कलाकार, मूल्य, और चाहें तो मुद्रा व वर्ष हो। इसी ब्राउज़र में रहता है।',
+    remove_records: 'मूल्य रिकॉर्ड हटाएँ', records_none: 'हटाने के लिए कोई मूल्य रिकॉर्ड नहीं', records_removed: 'मूल्य रिकॉर्ड हटा दिए गए',
+    records_added: 'मूल्य रिकॉर्ड तैयार', records_skipped: 'बिना मूल्य की पंक्तियाँ छोड़ी गईं', records_norate: 'इस मुद्रा की विनिमय दर नहीं मिली:', records_bad: 'CSV में मूल्य का कॉलम और शीर्षक या कलाकार का कॉलम चाहिए',
     similar: 'मिलती-जुलती वस्तुएँ', ai_estimates: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
     launch_price: '\u0932\u0949\u0928\u094d\u091a \u0915\u0940\u092e\u0924', released: '\u0930\u093f\u0932\u0940\u095b \u0935\u0930\u094d\u0937', demand: '\u092e\u093e\u0902\u0917', rarity: '\u0926\u0941\u0930\u094d\u0932\u092d\u0924\u093e',
     from: '\u092e\u0942\u0932:', match_conf: '% \u092e\u093f\u0932\u093e\u0928 \u0935\u093f\u0936\u094d\u0935\u093e\u0938', identity_via: '\u092a\u0939\u091a\u093e\u0928 \u0938\u094d\u0930\u094b\u0924:', identified_on: '\u092a\u0939\u091a\u093e\u0928\u093e \u0917\u092f\u093e:',
@@ -276,7 +304,7 @@ const I18N = {
     portfolio_over_time: 'समय के साथ मूल्य', range_all: '\u092a\u0942\u0930\u093e',
     pf_note: 'संपत्ति बदलने पर मूल्य दिन में एक बार दर्ज होता है। लाइन को चलते देखने के लिए कल फिर देखें।',
     sort_newest: '\u0928\u0935\u0940\u0928\u0924\u092e', sort_value_high: '\u0938\u092c\u0938\u0947 \u092e\u0939\u0902\u0917\u093e', sort_value_low: '\u0938\u092c\u0938\u0947 \u0938\u0938\u094d\u0924\u093e', sort_name: '\u0928\u093e\u092e A-Z',
-    export_csv: 'संपत्ति निर्यात करें (CSV)', filter_all: '\u0938\u092d\u0940',
+    export_csv: 'संपत्ति निर्यात करें', filter_all: '\u0938\u092d\u0940',
     sfx_1y: '\u00b7 1 \u0935\u0930\u094d\u0937', sfx_10y: '\u00b7 10 \u0935\u0930\u094d\u0937', yours_badge: '\u0906\u092a\u0915\u093e',
     cam_secure: '\u0915\u0948\u092e\u0930\u0947 \u0915\u0947 \u0932\u093f\u090f \u0938\u0941\u0930\u0915\u094d\u0937\u093f\u0924 (HTTPS) \u0915\u0928\u0947\u0915\u094d\u0936\u0928 \u091a\u093e\u0939\u093f\u090f\u0964 \u0910\u092a \u0915\u093e \u0921\u093f\u092a\u094d\u0932\u0949\u092f \u0915\u093f\u092f\u093e \u0917\u092f\u093e URL \u0916\u094b\u0932\u0947\u0902\u0964',
     cam_denied: '\u0915\u0948\u092e\u0930\u093e \u0905\u0928\u0941\u092e\u0924\u093f \u0928\u0939\u0940\u0902 \u092e\u093f\u0932\u0940\u0964 \u092c\u094d\u0930\u093e\u0909\u095b\u0930 \u0938\u0947\u091f\u093f\u0902\u0917 \u092e\u0947\u0902 \u0905\u0928\u0941\u092e\u0924\u093f \u0926\u0947\u0915\u0930 \u092b\u093f\u0930 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902\u0964',
@@ -285,12 +313,12 @@ const I18N = {
     assets_title: 'मेरी संपत्ति',
     tab_scan: 'स्कैन',
     scan_hero: 'कोई वस्तु स्कैन करें',
-    scan_hero_sub: 'कैमरा दिखाएँ या फोटो अपलोड करें',
-    sample_card: 'नमूना परिणाम',
-    sample_card_sub: 'स्कैन से पहले पूरा परिणाम देखें',
+    scan_hero_sub: 'या फोटो अपलोड करें',
+    sample_card: 'नमूना परिणाम देखें',
+    sample_card_sub: 'स्कैन से पहले पूरा परिणाम',
     sample_note: 'नमूना परिणाम। इस फोटो का सहेजा हुआ स्कैन, नोट के साथ: “museum-shop poster print, 60 x 90 cm, unframed”। मूल्य एआई अनुमान हैं, मूल्यांकन नहीं।',
     search_assets_ph: 'संपत्ति खोजें…',
-    assets_empty_pf: 'इस संग्रह में अभी कुछ नहीं है।',
+    assets_empty_pf: 'यहाँ कोई स्कैन सहेजें, या दूसरे संग्रह से संपत्ति यहाँ लाएँ।',
     clear_title: 'स्कैन इतिहास साफ़ करें?',
     clear_msg: 'मेरी संपत्ति में सहेजे स्कैन बने रहेंगे।',
     clear_ok: 'इतिहास साफ़ करें',
@@ -304,13 +332,21 @@ const I18N = {
     key_active: 'सक्रिय',
     key_title: 'आपकी अपनी Gemini की',
     save_key: 'की सहेजें',
-    key_help: 'स्कैन बिना की के चलते हैं। अपने कोटे पर स्कैन करने के लिए <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> से मुफ़्त की चिपकाएँ। यह इसी ब्राउज़र में रहती है और केवल Google को भेजी जाती है।',
+    key_help: 'अपने कोटे पर स्कैन करने के लिए <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> से मुफ़्त की चिपकाएँ। यह इसी ब्राउज़र में रहती है और केवल Google को भेजी जाती है।',
     trend_title: 'मूल्य ट्रेंड',
     trend_note: 'एआई द्वारा अनुमानित, बिक्री रिकॉर्ड से नहीं',
     trend_flat: 'इस अवधि में कीमत में कोई बदलाव अनुमानित नहीं।',
     no_change: 'कोई बदलाव नहीं',
     about_same: 'लगभग यही कीमत',
     scan_failed: 'स्कैन नहीं हो पाया। कृपया फिर कोशिश करें।',
+    home_title: 'इसकी कीमत क्या है?',
+    recent: 'हाल के स्कैन',
+    see_all: 'सभी देखें',
+    history_empty_title: 'अभी कोई स्कैन नहीं',
+    assets_empty_title: 'अभी कुछ सहेजा नहीं गया',
+    assets_empty_pf_title: 'यह संग्रह खाली है',
+    scanning_section: 'स्कैनिंग',
+    key_sub: 'स्कैन इसके बिना भी चलते हैं',
   },
 };
 function t(k) { return (I18N[settings.lang] && I18N[settings.lang][k]) || I18N.en[k] || k; }
@@ -491,7 +527,7 @@ async function refreshFx() {
 }
 function updateFxNote() {
   const el = $('fxNote');
-  if (el) el.textContent = `1 USD ≈ ₹${fx.rate.toFixed(2)}${fx.live ? ' (live rate)' : ' (approx.)'}`;
+  if (el) el.textContent = `1 USD ≈ ₹${fx.rate.toFixed(2)}${fx.live ? ', live' : ', approx.'}`;
 }
 
 /* ---------- views ---------- */
@@ -580,6 +616,7 @@ function enterApp() {
   $('settingsAvatar').src = user.picture || avatarFallback(user.name);
   $('settingsName').textContent = user.name;
   $('settingsEmail').textContent = !isGuest() ? user.email : HOSTED ? 'Not signed in — AI features locked' : t('static_account');
+  $('accountCard').hidden = isGuest() && !HOSTED; // a guest on the static site has no account to show
   $('signOutBtn').hidden = isGuest();
   $('signInBtn').hidden = !isGuest() || !HOSTED;
   const showCfg = isSetupMode() && !isGuest();
@@ -589,25 +626,47 @@ function enterApp() {
   showView('homeView');
 }
 function updateWelcome() {
-  const h = new Date().getHours();
-  const slot = t(h < 5 ? 'greet_late' : h < 12 ? 'greet_morning' : h < 17 ? 'greet_afternoon' : 'greet_evening');
-  if (isGuest()) {
-    $('welcomeTitle').textContent = `${slot}, ${t('guest_name')}`;
-    $('welcomeSub').textContent = t(HOSTED ? 'guest_sub' : (effApiKey() || PROXY_URL) ? 'welcome_sub' : 'static_sub');
-  } else {
-    const first = (user.given || (user.name || '').split(/\s+/)[0] || '').replace(/^./, c => c.toUpperCase());
-    $('welcomeTitle').textContent = first ? `${slot}, ${first}` : slot;
-    $('welcomeSub').textContent = t('welcome_sub');
-  }
+  const guestLocked = isGuest() && HOSTED;
+  $('welcomeSub').textContent = t(guestLocked ? 'guest_sub' : (effApiKey() || PROXY_URL || HOSTED) ? 'welcome_sub' : 'static_sub');
+}
+/* One row of a scan list; History, My Assets and Home's recent scans share it. */
+const scanRowHtml = (it, value) => `
+      <button class="history-open" data-open="${it.id}" type="button">
+        <img class="history-thumb" src="${it.thumb}" alt="">
+        <span class="history-body">
+          <strong>${esc(it.data.name)}</strong>
+          <span>${esc(it.data.brand || normCat(it.data.category))}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
+        </span>
+        <span class="history-value">${value}</span>
+      </button>`;
+/* Items for Home's demo loop: line drawings and example estimates (USD), shown in the user's currency. */
+const DEMO_ITEMS = [
+  { name: 'Casio F-91W', usd: 20, art: '<rect x="44" y="10" width="32" height="24" rx="4"/><rect x="44" y="86" width="32" height="24" rx="4"/><rect x="32" y="34" width="56" height="52" rx="13"/><rect x="43" y="47" width="34" height="19" rx="3"/><path d="M47 75h11M65 75h8"/>' },
+  { name: 'Framed art print', usd: 45, art: '<rect x="14" y="22" width="92" height="76" rx="3"/><rect x="25" y="33" width="70" height="54"/><path d="M25 79l19-21 13 13 10-9 28 25"/><circle cx="78" cy="48" r="6"/>' },
+  { name: 'Nike Air Force 1', usd: 110, art: '<path d="M12 84h94a5 5 0 0 0 3-9c-8-7-22-8-33-16L64 44c-3 7-13 9-19 4l-7-6-24 7c-3 11-3 23-2 35z"/><path d="M12 73h96"/><path d="M56 54l7 6M64 47l7 6"/>' },
+  { name: 'Holo trading card', usd: 300, art: '<rect x="32" y="12" width="56" height="96" rx="7"/><rect x="41" y="22" width="38" height="36" rx="3"/><path d="M60 29l3.4 7 7.6 1-5.5 5.4 1.3 7.6-6.8-3.6-6.8 3.6 1.3-7.6L49 37l7.6-1z"/><path d="M41 69h38M41 79h38M41 89h23"/>' },
+];
+function renderDemo() {
+  $('homeDemo').innerHTML = DEMO_ITEMS.map(it => `
+    <span class="demo-slide">
+      <svg viewBox="0 0 120 120">${it.art.replace(/<(rect|path|circle) /g, '<$1 pathLength="1" ')}</svg>
+      <span class="demo-chip">${esc(it.name)} <b>≈ ${fmtMoney(it.usd)}</b></span>
+    </span>`).join('') + '<span class="demo-line"></span>';
 }
 function renderHome() {
   if (!$('ovPortfolio')) return;
+  if ($('homeDemo').dataset.cur !== settings.currency) { renderDemo(); $('homeDemo').dataset.cur = settings.currency; }
   const items = assetItems();
   const total = items.reduce((sum, r) => sum + (displayValueUsd(r) || 0), 0);
-  $('ovBlock').hidden = !items.length; // nothing to total yet: show the actions only
+  // Home fills with the user's own scans as they arrive; a first visit shows the actions only
+  const recent = historyItems.slice(0, 3);
+  $('recentBlock').hidden = !recent.length;
+  $('recentList').innerHTML = recent.map(it => `<li class="history-item">${scanRowHtml(it, displayValueUsd(it) != null ? fmtMoney(displayValueUsd(it), { compact: true }) : '')}</li>`).join('');
+  $('ovBlock').hidden = !items.length;
   $('ovPortfolio').textContent = fmtMoney(total, { compact: true });
   $('ovAssets').textContent = String(items.length);
   $('ovScans').textContent = String(historyItems.length);
+  renderMarket();
 }
 function enterAsGuest() {
   user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' };
@@ -635,6 +694,7 @@ function aiGate() {
     if (isSetupMode() || !HOSTED) {
       toast(HOSTED ? 'Add your Gemini API key below' : t('need_key'));
       showView('settingsView');
+      $('apiKeyCard').open = true;
       $('apiKeyInput').focus();
     } else {
       toast(t('ai_not_configured'));
@@ -902,6 +962,15 @@ const FULL_SCHEMA = {
         required: ['label', 'value'],
       },
     },
+    kind: { type: ['string', 'null'] },
+    artist: { type: ['string', 'null'] },
+    work_title: { type: ['string', 'null'] },
+    medium: { type: ['string', 'null'] },
+    art_form: { type: ['string', 'null'] },
+    card_game: { type: ['string', 'null'] },
+    card_name: { type: ['string', 'null'] },
+    card_number: { type: ['string', 'null'] },
+    card_set: { type: ['string', 'null'] },
     alternates: {
       type: 'array',
       items: {
@@ -941,10 +1010,13 @@ Rules:
 - condition_values: typical current resale value by condition {mint_usd, good_usd, fair_usd}; null when condition-based pricing is not meaningful for this item.
 - specs: 5 to 8 informative label/value pairs (materials, dimensions, launch year, key features).
 - alternates: up to 3 other products this could plausibly be, most likely first.
+- kind: "trading_card", "artwork" or "other".
+- Trading cards: card_game is "pokemon", "magic" or "yugioh" (null for any other game); card_name is only the name printed on the card; card_number is the collector number as printed (e.g. "4/102"); card_set is the set name. Null when not a trading card or not readable.
+- Artworks (paintings, drawings, prints, sculpture, photographs): artist is the artist's full name, spelled out with no initials where known ("Maqbool Fida Husain", not "M. F. Husain"), when the work is signed, labelled, named in the user's note, or recognisably theirs, otherwise null. Never guess an artist from style alone. work_title is the title if known; medium e.g. "Acrylic on canvas"; art_form is "original", "limited_edition_print", "reproduction" or "unknown". Null for anything that is not an artwork.
 - If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category "Other", and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
 - A photo cannot prove that something is an original or authentic. For artworks, signed items and collectibles, if the photo could show a print, poster, reproduction, replica or a picture of a famous work, name it as a reproduction of that work and value it as a reproduction. Call it an original only when the photo shows clear evidence, or the user's note says so. List the original among the alternates.
 - confidence: 0..1 for the primary identification. Never above 0.9 from a photo alone. Lower it when authenticity, edition or condition cannot be seen.
-Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, alternates. No markdown, no commentary.`;
+Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, kind, artist, work_title, medium, art_form, card_game, card_name, card_number, card_set, alternates. No markdown, no commentary.`;
 
 // Phase 1 (fast): identity + valuation only — everything needed to show a result.
 // One photo is never proof, so the figure shown stops at 90%. A barcode match may go higher.
@@ -963,7 +1035,7 @@ const ENRICH_SCHEMA = { type: 'object', properties: {}, required: [] };
 const ENRICH_PROMPT = `For the product named below, return ONLY JSON with these keys:
 - value_trend_5yr: one entry per year for the last 5 calendar years through 2026, {year, value_usd}; null before launch.
 - value_trend_12mo: 12 entries for the last 12 months, {month:"YYYY-MM", value_usd}, realistic month-to-month movement.
-- similar_products: exactly 6 close competitors / same-line / visually similar items, each {name, brand, est_price_usd, relation, wiki_image_query}. wiki_image_query is the most likely English Wikipedia article title for that product.
+- similar_products: 8 close competitors, same-line or visually similar items, most similar first, each {name, brand, est_price_usd, relation, wiki_image_query}. Each is shown with a photo, so prefer well-known items that have their own English Wikipedia article. wiki_image_query is the exact title of the item's own English Wikipedia article; leave it null when it has none.
 All money values are plain USD numbers. No markdown, no commentary.`;
 
 /* Robust JSON extraction: tolerates code fences or stray prose around the object */
@@ -1186,6 +1258,7 @@ async function analyze() {
     addToHistory(rec);
     openResult(rec);
     enrichRecord(rec);
+    gatherEvidence(rec);
   } catch (e) {
     if (stale()) return;
     // The failure stays on the photo, with the way out beside it, until the user acts.
@@ -1263,7 +1336,8 @@ function renderAssets() {
   const hereAssets = assetItems().some(r => recPf(r) === curPortfolio);
   chips.hidden = !anyAssets && portfolios.length < 2;
   $('totalCard').hidden = $('assetsSearchWrap').hidden = $('selToggle').hidden = !hereAssets;
-  $('assetsEmpty').querySelector('p').innerHTML = t(anyAssets ? 'assets_empty_pf' : 'assets_empty');
+  $('assetsEmptyTitle').textContent = t(anyAssets ? 'assets_empty_pf_title' : 'assets_empty_title');
+  $('assetsEmptyText').innerHTML = t(anyAssets ? 'assets_empty_pf' : 'assets_empty');
   const q = ($('assetsSearch') && $('assetsSearch').value || '').trim().toLowerCase();
   const items = assetItems().filter(r => recPf(r) === curPortfolio).filter(r => {
     if (!q) return true;
@@ -1439,6 +1513,7 @@ function openResult(rec) {
   currentRecord = rec;
   renderResult(rec);
   $('resultView').hidden = false;
+  gatherEvidence(rec);
   try { history.pushState({ pl: 'result' }, ''); } catch {}
   $('resultScroll').scrollTop = 0;
 }
@@ -1562,6 +1637,8 @@ function renderResult(rec, { keepScroll = false } = {}) {
         <small>${t('own_value_hint').replace('{cur}', settings.currency)}</small>
       </div>` : ''}
     </div>
+
+    ${evidenceHtml(rec)}
 
     <div class="card identity">
       <h2>${esc(d.name)}</h2>
@@ -1832,20 +1909,37 @@ function hexToRgba(hex, a) {
 }
 
 /* Similar items show a real photo or are not shown at all.
-   Lookup order: the Wikipedia article, then Wikimedia Commons files, for the model's suggested
-   title and then the item's name. Answers are kept for the session, so a re-render does not refetch. */
+   Sources, in order: the Wikipedia article, Wikimedia Commons files, then Openverse (open-licence
+   photos, mostly Flickr). Each is asked for the model's suggested title, the item's name, and the
+   name without its variant suffix (A158WA -> A158W). Answers are kept for the session. */
 const simImages = new Map(); // item name -> image URL, or null when none exists
 const simKey = sp => String(sp.name || '').toLowerCase();
-const WIKI_LOOKUPS = [
-  q => ['https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch=' + encodeURIComponent(q),
-        page => page.thumbnail && page.thumbnail.source],
-  q => ['https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'),
-        page => page.imageinfo && page.imageinfo[0] && /^image\/(jpeg|png|webp)$/.test(page.imageinfo[0].mime || '') && page.imageinfo[0].thumburl],
+const wikiPages = j => Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+const PHOTO_SOURCES = [
+  { url: q => 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=480&gsrsearch=' + encodeURIComponent(q),
+    hits: j => wikiPages(j).map(p => [p.title, p.thumbnail && p.thumbnail.source]) },
+  { url: q => 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'),
+    hits: j => wikiPages(j).map(p => [p.title, p.imageinfo && p.imageinfo[0] && /^image\/(jpeg|png|webp)$/.test(p.imageinfo[0].mime || '') && p.imageinfo[0].thumburl]) },
+  { url: q => 'https://api.openverse.org/v1/images/?page_size=3&q=' + encodeURIComponent(q),
+    hits: j => (j.results || []).map(p => [p.title, p.thumbnail || p.url]) },
 ];
-/* A real photo of the wrong thing is worse than no photo: the page must share a word with the
-   item, and drawn logos (SVG) do not count as photos. */
+/* A real photo of the wrong thing is worse than no photo, so a hit must be about this item:
+   - a name with a model number (F-91W, AE-1200W) needs that number in the page title;
+   - any other name needs two matching words there, at least one from the name itself
+     (one, for a one-word name), so a general article such as "Vitreous enamel" does not stand in for a mug;
+   - drawn logos (SVG) do not count as photos. */
 const words = str => String(str || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !['the', 'and', 'for', 'with', 'from', 'file', 'jpg', 'jpeg', 'png'].includes(w));
-const isPhotoOf = (src, title, sp) => !/\.svg/i.test(src) && words(title).some(w => words(sp.name + ' ' + (sp.wiki_image_query || '')).includes(w));
+const compact = str => String(str || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const nameStem = name => String(name || '').replace(/([A-Za-z]*-?\d+[A-Za-z]?)[A-Za-z-]*$/, '$1'); // A158WA -> A158W
+function isPhotoOf(src, title, sp) {
+  if (/\.svg/i.test(src)) return false;
+  const models = words(nameStem(sp.name).replace(/-/g, '')).filter(w => /\p{L}/u.test(w) && /\d/.test(w));
+  if (models.length) return models.every(m => compact(title).includes(m));
+  const like = (a, b) => a.startsWith(b) || b.startsWith(a);
+  const name = words(sp.name), all = name.concat(words(sp.wiki_image_query));
+  const matched = [...new Set(words(title))].filter(g => all.some(w => like(g, w)));
+  return matched.length >= Math.min(2, new Set(name).size) && matched.some(g => name.some(w => like(g, w)));
+}
 const imageLoads = url => new Promise(resolve => {
   const im = new Image();
   im.onload = () => resolve(im.naturalWidth > 1);
@@ -1853,16 +1947,13 @@ const imageLoads = url => new Promise(resolve => {
   im.src = url;
 });
 async function findSimImage(sp) {
-  const queries = [...new Set([sp.wiki_image_query, sp.name].filter(Boolean))];
-  for (const lookup of WIKI_LOOKUPS) {
+  const queries = [...new Set([sp.wiki_image_query, sp.name, nameStem(sp.name)].filter(Boolean))];
+  for (const source of PHOTO_SOURCES) {
     for (const q of queries) {
       try {
-        const [url, pick] = lookup(q);
-        const pages = (await (await fetch(url)).json()).query;
-        const hits = Object.values((pages && pages.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
-        for (const page of hits) {
-          const src = pick(page);
-          if (src && isPhotoOf(src, page.title, sp) && await imageLoads(src)) return src;
+        const hits = source.hits(await (await fetch(source.url(q))).json());
+        for (const [title, src] of hits) {
+          if (src && isPhotoOf(src, title, sp) && await imageLoads(src)) return src;
         }
       } catch { /* this source is unreachable: try the next */ }
     }
@@ -1879,6 +1970,12 @@ async function loadSimilarImages(items) {
     if (src) card.querySelector('.sim-img').style.backgroundImage = `url("${src}")`;
     else card.remove();
   }));
+  // one photo, one item: a second tile with the same picture says nothing new
+  const used = new Set();
+  document.querySelectorAll('#simCarousel .sim-card').forEach(card => {
+    const src = card.querySelector('.sim-img').style.backgroundImage;
+    if (used.has(src)) card.remove(); else used.add(src);
+  });
   const row = $('simCarousel');
   if (row && !row.querySelector('.sim-card')) row.closest('.sim-block').remove(); // nothing with a photo: no section
 }
@@ -1937,6 +2034,7 @@ All photos show the same single item from different angles. Correct and refine t
     rec.data = data;
     rec.reanalyzedAt = Date.now();
     rec.enriched = false;
+    rec.evidence = null; // the item may now be something else
     persistHistory();
     renderResult(rec);
     $('resultScroll').scrollTop = 0;
@@ -2041,6 +2139,7 @@ async function sendChat() {
 }
 
 /* ---------- settings bindings ---------- */
+function updateRecordsRow() { $('recordsCount').textContent = priceRecords.length ? String(priceRecords.length) : ''; $('removeRecordsBtn').hidden = !priceRecords.length; }
 function persistSettings() { save(LS.settings, settings); }
 
 function bindEvents() {
@@ -2099,6 +2198,12 @@ function bindEvents() {
   $('openChatBtn').addEventListener('click', () => showView('chatView'));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showView('homeView')));
   document.querySelectorAll('[data-go-scan]').forEach(b => b.addEventListener('click', () => showView('scanView')));
+  document.querySelectorAll('[data-view-link]').forEach(b => b.addEventListener('click', () => showView(b.dataset.viewLink)));
+  $('recentList').addEventListener('click', e => {
+    const open = e.target.closest('[data-open]');
+    const rec = open && historyItems.find(x => x.id === open.dataset.open);
+    if (rec) openResult(rec);
+  });
   $('scanAnotherBtn').addEventListener('click', () => leaveResult(() => showView('scanView')));
   $('newChatBtn').addEventListener('click', () => {
     const old = chatMsgs;
@@ -2235,6 +2340,22 @@ function bindEvents() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
+  $('importRecordsBtn').addEventListener('click', () => $('recordsInput').click());
+  $('recordsInput').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const res = await importPriceRecords(await f.text());
+    updateRecordsRow();
+    toast(res.badHeader || !res.added ? t('records_bad') : [`${res.added} ${t('records_added')}`, res.skipped ? `${res.skipped} ${t('records_skipped')}` : '', res.noRate.length ? `${t('records_norate')} ${res.noRate.join(', ')}` : ''].filter(Boolean).join(' · '));
+  });
+  $('removeRecordsBtn').addEventListener('click', () => {
+    if (!priceRecords.length) return toast(t('records_none'));
+    const old = priceRecords;
+    priceRecords = []; save(MK.records, priceRecords); updateRecordsRow();
+    toast(t('records_removed'), { label: t('undo'), run: () => { priceRecords = old; save(MK.records, old); updateRecordsRow(); } });
+  });
+  loadPriceRecords(); updateRecordsRow();
   $('exportCsvBtn').addEventListener('click', () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Collection', 'In assets', 'AI value (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];
