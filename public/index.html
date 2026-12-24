@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Valuater — Point. Capture. Know.</title>
-<meta name="description" content="Point your camera at any product to identify it, see its market value, 5-year price trend and similar products.">
+<meta name="description" content="Point your camera at a collectible, an artwork or any item. See what it is, what it is worth and how its price has moved.">
 <meta name="theme-color" content="#F8F8F8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -70,15 +70,9 @@
         <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><rect width="64" height="64" rx="16" fill="var(--accent)"/><path d="M20 23 32 44 44 23" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="44" cy="15.5" r="3" fill="#fff"/></svg>
         <span>Valuater</span>
       </div>
-      <div class="topbar-actions">
-        <div class="currency-toggle" role="radiogroup" aria-label="Currency">
-          <button type="button" data-currency="INR" role="radio" aria-checked="true" aria-label="Indian Rupee">₹</button>
-          <button type="button" data-currency="USD" role="radio" aria-checked="false" aria-label="US Dollar">$</button>
-        </div>
-        <button id="avatarBtn" class="avatar-btn" type="button" aria-label="Account settings">
-          <img id="avatarImg" alt="" referrerpolicy="no-referrer">
-        </button>
-      </div>
+      <button id="avatarBtn" class="avatar-btn" type="button" aria-label="Account settings" hidden>
+        <img id="avatarImg" alt="" referrerpolicy="no-referrer">
+      </button>
     </header>
 
     <main class="main">
@@ -88,39 +82,36 @@
           <h2 id="welcomeTitle">Welcome</h2>
           <p id="welcomeSub">Point, capture and know what it's worth.</p>
         </div>
-        <h3 class="ov-title" data-i18n="overview">Overview</h3>
-        <div class="ov-grid">
-          <div class="ov-card"><span data-i18n="portfolio_value">Portfolio value</span><strong id="ovPortfolio">—</strong></div>
-          <div class="ov-card"><span data-i18n="saved_assets">Saved assets</span><strong id="ovAssets">0</strong></div>
-          <div class="ov-card"><span data-i18n="total_scans">Total scans</span><strong id="ovScans">0</strong></div>
-        </div>
+        <button id="openScanBtn" class="scan-hero" type="button">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>
+          <span><strong data-i18n="scan_hero">Scan an item</strong><small data-i18n="scan_hero_sub">Point your camera or upload a photo</small></span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
         <div class="launch-grid">
-          <button id="openScanBtn" class="launch-card" type="button">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>
-            <strong data-i18n="scan_card">Scan</strong>
-            <span data-i18n="scan_card_sub">Identify with your camera</span>
-          </button>
           <button id="openChatBtn" class="launch-card" type="button">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.6 0-3-.4-4.3-1.1L3 20l1.1-5.2A8.4 8.4 0 0 1 3 10.5 8.5 8.5 0 0 1 11.5 2h1A8.5 8.5 0 0 1 21 10.5z"/></svg>
-            <strong data-i18n="chat_card">AI Chat</strong>
-            <span data-i18n="chat_card_sub">Describe or attach a photo</span>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.6 0-3-.4-4.3-1.1L3 20l1.1-5.2A8.4 8.4 0 0 1 3 10.5 8.5 8.5 0 0 1 11.5 2h1A8.5 8.5 0 0 1 21 10.5z"/></svg>
+            <strong data-i18n="chat_card">Ask about an item</strong>
+            <span data-i18n="chat_card_sub">Describe it or attach a photo</span>
           </button>
-          <button id="openSampleBtn" class="launch-card launch-wide" type="button">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.5"/></svg>
-            <strong data-i18n="sample_card">Sample scan</strong>
-            <span data-i18n="sample_card_sub">See a full result. No key needed.</span>
+          <button id="openSampleBtn" class="launch-card" type="button">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.5"/></svg>
+            <strong data-i18n="sample_card">Sample result</strong>
+            <span data-i18n="sample_card_sub">See a full result before you scan</span>
           </button>
+        </div>
+        <div id="ovBlock" hidden>
+          <h3 class="ov-title" data-i18n="overview">Your assets</h3>
+          <div class="ov-grid">
+            <div class="ov-card"><span data-i18n="portfolio_value">Total value</span><strong id="ovPortfolio">—</strong></div>
+            <div class="ov-card"><span data-i18n="saved_assets">Saved</span><strong id="ovAssets">0</strong></div>
+            <div class="ov-card"><span data-i18n="total_scans">Scans</span><strong id="ovScans">0</strong></div>
+          </div>
         </div>
       </section>
 
       <!-- ============ SCAN ============ -->
       <section id="scanView" class="view" hidden>
-        <div class="view-head">
-          <button class="icon-btn" data-back type="button" aria-label="Back">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-          </button>
-          <h2 data-i18n="scan_title">Scan</h2>
-        </div>
+        <h2 class="view-title" data-i18n="scan_title">Scan</h2>
         <div class="viewport" id="viewport">
           <video id="cameraFeed" playsinline autoplay muted hidden></video>
           <img id="captureImg" alt="Captured photo" hidden>
@@ -129,7 +120,7 @@
 
           <div class="vp-state" id="vpIdle">
             <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
-            <p data-i18n-html="vp_idle">Point your camera at a product,<br>capture, and get instant details.</p>
+            <p data-i18n-html="vp_idle">Point your camera at an item.<br>You get its name and value in seconds.</p>
             <button id="startCamBtn" class="btn btn-primary" type="button" data-i18n="turn_on_camera">Turn on camera</button>
             <button id="uploadBtn" class="btn btn-ghost" type="button" data-i18n="upload_instead">Upload a photo instead</button>
           </div>
@@ -141,10 +132,11 @@
             <button id="uploadBtn2" class="btn btn-ghost" type="button" data-i18n="upload_instead">Upload a photo instead</button>
           </div>
 
-          <div class="vp-status" id="vpAnalyzing" hidden>
+          <div class="vp-status" id="vpAnalyzing" role="status" hidden>
             <span class="spinner" aria-hidden="true"></span>
-            <span id="analyzeStatus">Identifying product…</span>
+            <span id="analyzeStatus">Scanning…</span>
           </div>
+          <p class="vp-fail" id="vpFail" role="alert" hidden></p>
         </div>
 
         <div class="scan-controls" id="liveControls" hidden>
@@ -159,56 +151,54 @@
 
         <div class="scan-controls" id="captureControls" hidden>
           <button id="retakeBtn" class="btn btn-ghost" type="button" data-i18n="retake">Retake</button>
-          <button id="identifyBtn" class="btn btn-primary btn-wide" type="button">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-            <span data-i18n="identify">Identify product</span>
-          </button>
+          <button id="identifyBtn" class="btn btn-primary btn-wide" type="button" hidden data-i18n="try_again">Try again</button>
         </div>
 
-        <p class="scan-tip" data-i18n="scan_tip">Works best with one product, centered and well lit.</p>
+        <p class="scan-tip" data-i18n="scan_tip">Works best with one item, centred and well lit.</p>
         <input id="fileInput" type="file" accept="image/*" hidden>
         <canvas id="workCanvas" hidden></canvas>
       </section>
 
       <!-- ============ HISTORY ============ -->
       <section id="historyView" class="view" hidden>
-        <h2 class="view-title" data-i18n="search_history">Search history</h2>
-        <label class="search-field">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-          <input id="historySearch" type="search" data-i18n-ph="search_ph" placeholder="Search scans…" aria-label="Search history">
-        </label>
-        <div class="filter-row">
-          <div class="cat-chips" id="catChips"></div>
-          <select id="histSort" class="lang-select sort-select" aria-label="Sort">
+        <div class="list-head">
+          <h2 class="view-title" data-i18n="tab_history">History</h2>
+          <select id="histSort" class="lang-select" aria-label="Sort">
             <option value="new" data-i18n="sort_newest">Newest</option>
             <option value="valhi" data-i18n="sort_value_high">Highest value</option>
             <option value="vallo" data-i18n="sort_value_low">Lowest value</option>
             <option value="name" data-i18n="sort_name">Name A-Z</option>
           </select>
         </div>
+        <label class="search-field" id="historySearchWrap">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="historySearch" type="search" data-i18n-ph="search_ph" placeholder="Search scans…" aria-label="Search history">
+        </label>
+        <div class="cat-chips" id="catChips" role="radiogroup" aria-label="Category"></div>
         <ul id="historyList" class="history-list"></ul>
         <div id="historyEmpty" class="empty-state" hidden>
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
-          <p data-i18n-html="history_empty">No scans yet.<br>Identified products will appear here.</p>
+          <p data-i18n-html="history_empty">No scans yet.<br>Items you scan will appear here.</p>
+          <button class="btn btn-primary" data-go-scan type="button" data-i18n="scan_hero">Scan an item</button>
         </div>
       </section>
 
       <!-- ============ MY ASSETS ============ -->
       <section id="assetsView" class="view" hidden>
         <div class="assets-head">
-          <h2 class="view-title" data-i18n="tab_assets">My Assets</h2>
+          <h2 class="view-title" data-i18n="assets_title">My Assets</h2>
           <button id="selToggle" class="btn btn-ghost btn-sm" type="button" data-i18n="select">Select</button>
         </div>
-        <div class="pf-chips" id="pfChips"></div>
-        <div class="card total-card">
-          <span class="muted" data-i18n="total_portfolio">Total portfolio value</span>
+        <div class="pf-chips" id="pfChips" role="radiogroup" aria-label="Collection"></div>
+        <div class="card total-card" id="totalCard">
+          <span class="muted" data-i18n="total_portfolio">Total value</span>
           <div class="money" id="assetsTotal">—</div>
           <span class="muted" id="assetsCount"></span>
         </div>
         <div class="card" id="pfChartCard" hidden>
           <div class="pf-chart-head">
             <div class="pf-chart-title">
-              <h3 data-i18n="portfolio_over_time">Portfolio over time</h3>
+              <h3 data-i18n="portfolio_over_time">Value over time</h3>
               <span id="pfGain" class="delta up" hidden></span>
             </div>
             <div class="segmented segmented-sm" id="pfRanges" role="radiogroup" aria-label="Range">
@@ -218,17 +208,18 @@
               <button type="button" data-range="0" role="radio" aria-checked="true" data-i18n="range_all">All</button>
             </div>
           </div>
-          <div class="chart-wrap chart-wrap-sm"><canvas id="pfCanvas" role="img" aria-label="Portfolio value over time"></canvas></div>
+          <div class="chart-wrap chart-wrap-sm" id="pfChartWrap"><canvas id="pfCanvas" role="img" aria-label="Assets value over time"></canvas></div>
           <p class="muted p-hint" id="pfNote" hidden data-i18n="pf_note">Value is snapshotted daily as your collection changes.</p>
         </div>
-        <label class="search-field">
+        <label class="search-field" id="assetsSearchWrap">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-          <input id="assetsSearch" type="search" data-i18n-ph="search_ph" placeholder="Search scans…" aria-label="Search assets">
+          <input id="assetsSearch" type="search" data-i18n-ph="search_assets_ph" placeholder="Search assets…" aria-label="Search assets">
         </label>
         <ul id="assetsList" class="history-list"></ul>
         <div id="assetsEmpty" class="empty-state" hidden>
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-          <p data-i18n-html="assets_empty">Nothing saved yet.<br>Scan a product and tap <strong>Save to Assets</strong>,<br>or ask the chat about one.</p>
+          <p data-i18n-html="assets_empty">Nothing saved yet.<br>Scan an item and tap <strong>Save to Assets</strong>.</p>
+          <button class="btn btn-primary" data-go-scan type="button" data-i18n="scan_hero">Scan an item</button>
         </div>
       </section>
 
@@ -239,9 +230,10 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
           </button>
           <h2 data-i18n="chat_title">Ask Valuater</h2>
+          <button id="newChatBtn" class="btn btn-ghost btn-sm" type="button" hidden data-i18n="new_chat">New chat</button>
         </div>
-        <div id="chatMessages" class="chat-messages">
-          <div class="msg bot" id="chatWelcome">Hi! Describe a product, paste details, or attach a photo, and I will identify it and estimate its value. You can also ask follow-up questions about prices and trends.</div>
+        <div id="chatMessages" class="chat-messages" aria-live="polite">
+          
         </div>
         <div class="composer-spacer"></div>
         <div class="composer" id="composer">
@@ -273,7 +265,7 @@
             <span id="settingsEmail" class="muted">—</span>
           </div>
           <button id="signOutBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="sign_out">Sign out</button>
-          <button id="signInBtn" class="btn btn-primary btn-sm" type="button" hidden data-i18n="sign_in_google">Sign in with Google</button>
+          <button id="signInBtn" class="btn btn-ghost btn-sm" type="button" hidden data-i18n="sign_in_google">Sign in with Google</button>
         </div>
 
         <div class="card">
@@ -303,8 +295,8 @@
         </div>
 
         <div class="card" id="apiKeyCard">
-          <h3>Recognition engine</h3>
-          <p class="muted">Identification runs on Google Gemini vision and works without a key. Optional: paste your own key to use your own quota. A free one takes a minute at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. The key stays in this browser and is sent only to Google.</p>
+          <h3 data-i18n="key_title">Your own Gemini key</h3>
+          <p class="muted" data-i18n-html="key_help">Scans work without a key. To scan on your own quota, paste a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. It stays in this browser and is sent only to Google.</p>
           <label class="field">
             <span>Gemini API key</span>
             <span class="input-group">
@@ -313,8 +305,8 @@
             </span>
           </label>
           <div class="row-gap">
-            <button id="saveApiKeyBtn" class="btn btn-primary btn-sm" type="button">Save key</button>
-            <span id="apiKeyStatus" class="pill pill-warn">Not set</span>
+            <button id="saveApiKeyBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="save_key">Save key</button>
+            <span id="apiKeyStatus" class="pill pill-neutral">Optional</span>
           </div>
         </div>
 
@@ -324,14 +316,14 @@
             <span>OAuth Client ID</span>
             <input id="settingsClientId" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890-xxxx.apps.googleusercontent.com">
           </label>
-          <button id="settingsSaveClientId" class="btn btn-primary btn-sm" type="button">Save Client ID</button>
+          <button id="settingsSaveClientId" class="btn btn-ghost btn-sm" type="button">Save Client ID</button>
         </div>
 
         <div class="card">
           <h3 data-i18n="data_section">Data</h3>
           <div class="row-gap">
             <button id="exportBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="export_history">Export history (JSON)</button>
-            <button id="exportCsvBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="export_csv">Export collection (CSV)</button>
+            <button id="exportCsvBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="export_csv">Export assets (CSV)</button>
             <button id="clearHistoryBtn" class="btn btn-danger-ghost btn-sm" type="button" data-i18n="clear_history">Clear history</button>
           </div>
         </div>
@@ -349,9 +341,13 @@
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><polyline points="12 7 12 12 15.5 14"/></svg>
         <span data-i18n="tab_history">History</span>
       </button>
+      <button class="tab tab-scan" data-view="scanView" type="button">
+        <i aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></i>
+        <span data-i18n="tab_scan">Scan</span>
+      </button>
       <button class="tab" data-view="assetsView" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg>
-        <span data-i18n="tab_assets">My Assets</span>
+        <span data-i18n="tab_assets">Assets</span>
       </button>
       <button class="tab" data-view="settingsView" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
@@ -366,14 +362,16 @@
       <button id="resultBackBtn" class="icon-btn" type="button" aria-label="Back">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
       </button>
-      <span class="result-title" data-i18n="result">Result</span>
-      <span id="savedBadge" class="pill pill-ok" hidden data-i18n="saved">Saved</span>
-      <button id="saveAssetBtn" class="btn btn-ghost btn-sm asset-btn" type="button">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-        <span id="saveAssetLabel" data-i18n="save_to_assets">Save to Assets</span>
-      </button>
+      <h2 class="result-title" id="resultTitle"></h2>
     </header>
     <div class="result-scroll" id="resultScroll"></div>
+    <div class="result-bar">
+      <button id="saveAssetBtn" class="btn btn-primary btn-wide asset-btn" type="button">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span id="saveAssetLabel" data-i18n="save_to_assets">Save to Assets</span>
+      </button>
+      <button id="scanAnotherBtn" class="btn btn-ghost" type="button" data-i18n="scan_another">Scan another</button>
+    </div>
     <input id="photoAddInput" type="file" accept="image/*" multiple hidden>
   </section>
 
@@ -384,13 +382,29 @@
     <button id="bulkDelete" class="btn btn-danger-ghost btn-sm" type="button" data-i18n="remove">Remove</button>
   </div>
 
-  <div id="pfPicker" class="pf-picker" hidden>
+  <div id="pfPicker" class="pf-picker" role="dialog" aria-modal="true" hidden>
     <div class="pf-picker-card">
-      <h3 data-i18n="choose_portfolio">Choose portfolio</h3>
+      <h3 data-i18n="choose_portfolio">Choose collection</h3>
       <div id="pfPickerList" class="pf-picker-list"></div>
-      <button id="pfPickerNew" class="btn btn-ghost btn-sm btn-block" type="button" data-i18n="new_portfolio">New portfolio…</button>
+      <button id="pfPickerNew" class="btn btn-ghost btn-sm btn-block" type="button" data-i18n="new_portfolio">New collection…</button>
       <button id="pfPickerCancel" class="link-btn btn-block" type="button" data-i18n="cancel">Cancel</button>
     </div>
+  </div>
+
+  <!-- one in-app sheet for every confirm and every name prompt -->
+  <div id="sheet" class="pf-picker" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <form class="pf-picker-card" id="sheetForm">
+      <h3 id="sheetTitle"></h3>
+      <p id="sheetMsg" class="muted" hidden></p>
+      <label class="field" id="sheetField" hidden>
+        <span class="sr-only" id="sheetLabel"></span>
+        <input id="sheetInput" type="text" autocomplete="off" maxlength="40">
+      </label>
+      <div class="sheet-actions">
+        <button id="sheetCancel" class="btn btn-ghost btn-sm" type="button" data-i18n="cancel">Cancel</button>
+        <button id="sheetOk" class="btn btn-primary btn-sm" type="submit"></button>
+      </div>
+    </form>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
