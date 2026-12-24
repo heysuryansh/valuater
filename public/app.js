@@ -1842,6 +1842,10 @@ const WIKI_LOOKUPS = [
   q => ['https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'),
         page => page.imageinfo && page.imageinfo[0] && /^image\/(jpeg|png|webp)$/.test(page.imageinfo[0].mime || '') && page.imageinfo[0].thumburl],
 ];
+/* A real photo of the wrong thing is worse than no photo: the page must share a word with the
+   item, and drawn logos (SVG) do not count as photos. */
+const words = str => String(str || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !['the', 'and', 'for', 'with', 'from', 'file', 'jpg', 'jpeg', 'png'].includes(w));
+const isPhotoOf = (src, title, sp) => !/\.svg/i.test(src) && words(title).some(w => words(sp.name + ' ' + (sp.wiki_image_query || '')).includes(w));
 const imageLoads = url => new Promise(resolve => {
   const im = new Image();
   im.onload = () => resolve(im.naturalWidth > 1);
@@ -1858,7 +1862,7 @@ async function findSimImage(sp) {
         const hits = Object.values((pages && pages.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
         for (const page of hits) {
           const src = pick(page);
-          if (src && await imageLoads(src)) return src;
+          if (src && isPhotoOf(src, page.title, sp) && await imageLoads(src)) return src;
         }
       } catch { /* this source is unreachable: try the next */ }
     }
