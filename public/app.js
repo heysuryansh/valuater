@@ -177,11 +177,12 @@ const I18N = {
     },
     ev_estimate: 'Estimate', ev_same: 'Same title', ev_more: 'Show {n} more',
     ev_mix: 'The estimate is three parts these prices, one part the AI’s reading of your photo.', ev_mix_half: 'The estimate is half these prices, half the AI’s reading of your photo.',
+    ev_mix_major: 'The AI puts this work far above the artist’s usual prices, as it does with famous and major works. So the estimate is three parts the AI’s reading, one part these prices, and the range is wider. Look up sales of this very work before you rely on it.',
     ev_mix_none: 'The estimate comes from these prices.', ev_ai_said: 'On its own the AI said',
     ev_after: 'Valued as a reproduction, so only works sold as “after” the artist are shown. They have not moved the estimate.',
     ev_unsure: 'The photo does not settle whether this is an original, a limited edition or a reproduction, so these prices have not moved the estimate. Say which it is under the value to use them.',
     ev_other: 'None of them is the same kind of work, so they have not moved the estimate.', ev_few: 'One sale is too few to move the estimate.', ev_credit: 'Prices include the buyer’s premium. Sold lots:',
-    ev_basis: ['Based on 1 sold price', 'Based on {n} sold prices'], ev_basis_card: 'Market price of this exact card, from {s}', ev_basis_ai: 'AI guess, not checked against sales',
+    ev_basis: ['Based on 1 sold price', 'Based on {n} sold prices'], ev_basis_card: 'Market price of this exact card, from {s}', ev_basis_ai: 'AI guess, not checked against sales', ev_basis_major: 'Mostly the AI’s view: a major work',
     ev_apply: 'Update the estimate with these prices', ev_updated: 'Estimate updated',
     ev_reported: 'Reported sales', ev_reported_note: 'The press mostly reports the highest sales. These show how far the artist’s prices reach, not what this work is worth.',
     ev_asking: 'median asking price', ev_listings: 'listings',
@@ -189,7 +190,7 @@ const I18N = {
     ev_repro: 'Valued as a reproduction, so prices for the artist’s original works do not apply. If it is an original or an edition, say so under the value.',
     ev_ambiguous: 'More than one printing matches this card, so no single price is set. Open a row to see which one is yours.',
     ev_range: 'Matching records', ev_use: 'Use as my value', ev_used: 'Value set from market evidence',
-    ev_failed: 'Could not reach:', ev_lookup: 'Look up this artist',
+    ev_failed: 'Could not reach:', ev_lookup: 'Look up', ev_this_work: 'Sales of this work',
     mk_title: 'Collectible cards', mk_updated: 'Market prices, updated', mk_note: 'TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.',
     import_records: 'Import price records', import_records_sub: 'CSV with title or artist, price, and optionally currency and year. Stays in this browser.',
     remove_records: 'Remove price records', records_none: 'No price records to remove', records_removed: 'Price records removed',
@@ -319,11 +320,12 @@ const I18N = {
     },
     ev_estimate: 'अनुमान', ev_same: 'वही शीर्षक', ev_more: '{n} और दिखाएँ',
     ev_mix: 'अनुमान में तीन हिस्से ये कीमतें हैं और एक हिस्सा आपकी फ़ोटो पर एआई की राय।', ev_mix_half: 'अनुमान में आधा हिस्सा ये कीमतें हैं और आधा आपकी फ़ोटो पर एआई की राय।',
+    ev_mix_major: 'एआई इस कृति को कलाकार की आम कीमतों से बहुत ऊपर रखता है, जैसा मशहूर और बड़ी कृतियों के साथ होता है। इसलिए अनुमान में तीन हिस्से एआई की राय हैं, एक हिस्सा ये कीमतें, और दायरा चौड़ा है। भरोसा करने से पहले इसी कृति की बिक्री खोज लें।',
     ev_mix_none: 'अनुमान इन्हीं कीमतों से है।', ev_ai_said: 'सिर्फ़ एआई का अनुमान था',
     ev_after: 'मूल्य प्रतिकृति के रूप में लगाया गया है, इसलिए सिर्फ़ वे कृतियाँ दिखाई हैं जो कलाकार की नक़ल के रूप में बिकीं। इनसे अनुमान नहीं बदला।',
     ev_unsure: 'फ़ोटो से तय नहीं होता कि यह मूल कृति है, सीमित संस्करण है या प्रतिकृति, इसलिए इन कीमतों से अनुमान नहीं बदला। ऊपर मूल्य के नीचे चुनें कि यह क्या है, तब ये कीमतें जुड़ेंगी।',
     ev_other: 'इनमें से कोई इसी तरह की कृति नहीं है, इसलिए इनसे अनुमान नहीं बदला।', ev_few: 'एक ही बिक्री से अनुमान नहीं बदला जाता।', ev_credit: 'कीमतों में खरीदार का प्रीमियम शामिल है। बिके लॉट:',
-    ev_basis: ['1 बिकी कीमत पर आधारित', '{n} बिकी कीमतों पर आधारित'], ev_basis_card: 'इसी कार्ड का बाज़ार मूल्य, {s} से', ev_basis_ai: 'एआई का अंदाज़ा, बिक्री से मिलाया नहीं गया',
+    ev_basis: ['1 बिकी कीमत पर आधारित', '{n} बिकी कीमतों पर आधारित'], ev_basis_card: 'इसी कार्ड का बाज़ार मूल्य, {s} से', ev_basis_ai: 'एआई का अंदाज़ा, बिक्री से मिलाया नहीं गया', ev_basis_major: 'ज़्यादातर एआई की राय: एक बड़ी कृति',
     ev_apply: 'इन कीमतों से अनुमान बदलें', ev_updated: 'अनुमान बदल गया',
     ev_reported: 'ख़बरों में दर्ज बिक्री', ev_reported_note: 'ख़बरों में ज़्यादातर सबसे ऊँची बिक्री आती है। इनसे पता चलता है कि कलाकार की कीमतें कहाँ तक जाती हैं, इस कृति की कीमत नहीं।',
     ev_asking: 'माँगी गई कीमत का मध्य', ev_listings: 'लिस्टिंग',
@@ -331,7 +333,7 @@ const I18N = {
     ev_repro: 'मूल्य प्रतिकृति के रूप में लगाया गया है, इसलिए मूल कृतियों की कीमतें इस पर लागू नहीं होतीं। मूल कृति या सीमित संस्करण हो तो ऊपर मूल्य के नीचे चुनें।',
     ev_ambiguous: 'इस कार्ड की एक से ज़्यादा छपाई मिलती है, इसलिए एक दाम तय नहीं किया गया। अपनी छपाई देखने के लिए कोई पंक्ति खोलें।',
     ev_range: 'मिलते रिकॉर्ड', ev_use: 'मेरा मूल्य बनाएँ', ev_used: 'मूल्य बाज़ार के प्रमाण से लिया गया',
-    ev_failed: 'इन तक पहुँच नहीं हुई:', ev_lookup: 'इस कलाकार को खोजें',
+    ev_failed: 'इन तक पहुँच नहीं हुई:', ev_lookup: 'खोजें', ev_this_work: 'इस कृति की बिक्री',
     mk_title: 'संग्रहणीय कार्ड', mk_updated: 'बाज़ार मूल्य, अपडेट', mk_note: 'TCGplayer के बाज़ार मूल्य, TCGdex और Scryfall से। स्रोत के लिए कार्ड पर टैप करें।',
     import_records: 'मूल्य रिकॉर्ड आयात करें', import_records_sub: 'CSV जिसमें शीर्षक या कलाकार, मूल्य, और चाहें तो मुद्रा व वर्ष हो। इसी ब्राउज़र में रहता है।',
     remove_records: 'मूल्य रिकॉर्ड हटाएँ', records_none: 'हटाने के लिए कोई मूल्य रिकॉर्ड नहीं', records_removed: 'मूल्य रिकॉर्ड हटा दिए गए',
@@ -1041,6 +1043,7 @@ const FULL_SCHEMA = {
     kind: { type: ['string', 'null'] },
     artist: { type: ['string', 'null'] },
     work_title: { type: ['string', 'null'] },
+    other_titles: { type: ['array', 'null'], items: { type: 'string' } },
     medium: { type: ['string', 'null'] },
     art_form: { type: ['string', 'null'] },
     card_game: { type: ['string', 'null'] },
@@ -1088,11 +1091,11 @@ Rules:
 - alternates: up to 3 other products this could plausibly be, most likely first.
 - kind: "trading_card", "artwork" or "other".
 - Trading cards: card_game is "pokemon", "magic", "yugioh", "lorcana" or "onepiece" (null for any other game or sport); card_name is only the name printed on the card, with its subtitle for Lorcana ("Elsa - Spirit of Winter"); card_number is the collector number as printed (e.g. "4/102" or "OP01-001"); card_set is the set name. Null when not a trading card or not readable.
-- Artworks (paintings, drawings, prints, sculpture, photographs): artist is the artist's full name, spelled out with no initials where known ("Maqbool Fida Husain", not "M. F. Husain"), when the work is signed, labelled, named in the user's note, or recognisably theirs, otherwise null. Never guess an artist from style alone. work_title is the title if known; medium e.g. "Acrylic on canvas"; art_form is "original", "limited_edition_print", "reproduction" or "unknown". Null for anything that is not an artwork.
+- Artworks (paintings, drawings, prints, sculpture, photographs): artist is the artist's full name, spelled out with no initials where known ("Maqbool Fida Husain", not "M. F. Husain"), when the work is signed, labelled, named in the user's note, or recognisably theirs, otherwise null. Never guess an artist from style alone. work_title is the title if known; other_titles is up to 3 other names the work is known by in sale catalogues: its title in English, in French, and in its original language (transliterated), empty when you know none; medium e.g. "Acrylic on canvas"; art_form is "original", "limited_edition_print", "reproduction" or "unknown". Null for anything that is not an artwork.
 - If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category "Other", and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
 - A photo cannot prove that something is an original or authentic. For artworks, signed items and collectibles, if the photo could show a print, poster, reproduction, replica or a picture of a famous work, name it as a reproduction of that work and value it as a reproduction. Call it an original only when the photo shows clear evidence, or the user's note says so. List the original among the alternates.
 - confidence: 0..1 for the primary identification. Never above 0.9 from a photo alone. Lower it when authenticity, edition or condition cannot be seen.
-Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, kind, artist, work_title, medium, art_form, card_game, card_name, card_number, card_set, alternates. No markdown, no commentary.`;
+Return ONLY a single JSON object with exactly these keys: identified, name, brand, category, origin_country, manufacturer, variant, model_number, release_year, rarity, demand, msrp_usd, condition_estimate, condition_values, confidence, description, est_value_usd, value_low_usd, value_high_usd, specs, kind, artist, work_title, other_titles, medium, art_form, card_game, card_name, card_number, card_set, alternates. No markdown, no commentary.`;
 
 // Phase 1 (fast): identity + valuation only — everything needed to show a result.
 // One photo is never proof, so the figure shown stops at 90%. A barcode match may go higher.

@@ -53,7 +53,8 @@ Details, and how to add a reported sale, are in [public/data/README.md](public/d
 
 **How they change the estimate**
 
-- **Art:** three parts the median sold price of the artist's works of the same kind (or of the same title), one part the AI's reading of your photo.
+- **Art:** three parts the median sold price of the artist's works of the same kind, one part the AI's reading of your photo. When the same work has sold, its own price takes the place of the median. The scan knows its other names, so "The Great Wave" finds "La Grande Vague".
+- **Famous and major works:** when the AI puts a work at $25,000 or more and at least 5 times the artist's usual price, the weights swap, the range gets wider and the result says why.
 - **Watches, bags and bottles:** half and half.
 - **A card that matches exactly one printing:** its market price.
 - **No match:** the AI's guess alone, and the result says so.
@@ -62,15 +63,23 @@ Reported sales and asking prices never change the estimate. The press writes abo
 
 ## How good is the estimate
 
-Tested on 196 sold lots with their price hidden: 157 works of art and 39 watches, bags and bottles.
+The sale price of each lot was hidden, the estimate made, and the two compared. These lots played no part in setting the rules above.
 
-| | AI alone | With sold prices |
+| | AI alone | Valuater |
 |---|---|---|
-| Typical error | 2.6 times too high or too low | 1.7 times |
-| Within half to double the real price | 40% | 59% |
-| Real price inside the range shown | 26% | 59% |
+| **228 ordinary works of art** | | |
+| Typical error | 2.6 times too high or too low | 1.9 times |
+| Real price inside the range shown | 21% | 55% |
+| **60 watches, bags, bottles and the like** | | |
+| Typical error | 1.8 times | 1.6 times |
+| Real price inside the range shown | 33% | 48% |
+| **60 works that sold for 8 times the artist's usual price or more** | | |
+| Typical error | 4.2 times | 7.1 times |
+| Real price inside the range shown | 3% | 23% |
 
-So it is a better guide than the AI alone, and still wrong by more than double for 4 in 10. Two things to know about the test: the AI was given the artist, title and medium as text, not a photo, and the lots come from the same sales season as the prices it is compared with. Expect less from a poor photo or an older sale.
+- For most works it is a much better guide than the AI alone. The real price still falls outside the range almost half the time.
+- For an artist's very best works it is usually far too low. When the result says that the AI sees a major work, look up sales of that very work before you rely on it.
+- The AI was given the artist, title, medium and size as text, not a photo, and the lots come from the same sales season as the prices they are compared with. Expect less from a poor photo or an older sale.
 
 ## Design decisions
 

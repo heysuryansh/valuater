@@ -95,8 +95,13 @@ function scanKind(d) {
 
 const COMMON_WORDS = new Set('untitled the and with from pour dans avec sans titre les des une for signed print prints poster painting artwork watch watches wristwatch automatic stainless steel gold yellow rose white black blue brown green red bag handbag bottle year old edition limited series vintage model classic ref reference women men large small medium leather strap dial case 18k 14k single malt scotch whisky plate portfolio one two three four five'.split(' '));
 const keyWords = s => [...new Set(foldText(s).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => (w.length > 2 || /^\d\d$/.test(w)) && !COMMON_WORDS.has(w)))];
-// the title alone: "Grevy's Zebra, from Endangered Species (F. & S. 300)" is "Grevy's Zebra"
-const coreTitle = s => keyWords(foldText(s).replace(/\([^)]*\)?/g, ' ').replace(/,? (?:from|de la serie|from the series|plate|pl\.) .*/, ' ').replace(/\b\d{4}\b/g, ' '));
+/* The names inside a title, as lists of words: "Kanagawa oki nami ura (La Grande Vague de Kanagawa)" holds two,
+   "Grevy's Zebra, from Endangered Species (F. & S. 300)" one: catalogue numbers, series and plates are not names. */
+const titleNames = s => {
+  const [main, ...inside] = foldText(s).split(/[()\[\]]/)
+    .map((x, i) => (i && /\d|^\s*(?:planche|plate|pl\.|from|de la|recto|verso)\b/.test(x) ? [] : keyWords(x.replace(/,? (?:from|de la serie|plate|pl\.) .*/, ' ').replace(/\b\d{4}\b/g, ' '))));
+  return [main, ...inside.filter(x => x.length > 1 || !main.length)].filter(x => x.length);
+};
 const quantile = (v, q) => { const p = (v.length - 1) * q, i = Math.floor(p); return v[i] + ((v[i + 1] ?? v[i]) - v[i]) * (p - i); };
 
 // several things sold as one lot say nothing about the price of one
@@ -109,23 +114,26 @@ const NO_TITLE = /^(?:|.{0,14}\d{4}|.*\b(?:century|siecle|period|epoque)\b.*)$/;
 function likeLots(maker, d) {
   const { fx, cats, houses, from, to } = maker._;
   const own = new Set(keyWords([maker.n, d.artist, d.brand].join(' ')));
-  const want = keyWords([d.work_title, maker.b || !d.work_title ? d.name : '', maker.b ? d.variant : '', maker.b ? d.model_number : ''].join(' ')).filter(w => !own.has(w));
+  // every name the work goes by: catalogues give it in English, in French or in the original language
+  const names = (maker.b ? [keyWords([d.name, d.variant, d.model_number].join(' '))] : [d.work_title || d.name, ...(d.other_titles || [])].flatMap(titleNames))
+    .map(x => x.filter(w => !own.has(w))).filter(x => x.length);
   const all = Object.entries(maker.l).flatMap(([raw, ls]) => ls.map(l => {
     const rate = l[6] === 'USD' ? 1 : fx[l[6]],
       several = SEVERAL.test(foldText(l[0]).trim()) || SEVERAL.test(foldText(l[1]).trim());
     if (!rate || several) return null;
-    const words = new Set(keyWords(l[0]));
-    return { l, usd: l[7] / rate, kind: maker.b ? '' : lotKind(raw, l, cats), hits: want.filter(w => words.has(w)) };
+    return { l, usd: l[7] / rate, kind: maker.b ? '' : lotKind(raw, l, cats), words: new Set(keyWords(l[0])) };
   })).filter(Boolean);
   const weight = {};
-  for (const w of want) { const n = all.filter(x => x.hits.includes(w)).length; if (n) weight[w] = Math.log(1 + all.length / n); }
-  const sum = ws => ws.reduce((n, w) => n + (weight[w] || 0), 0), full = sum(want);
-  const known = want.filter(w => weight[w]).length;
+  for (const w of new Set(names.flat())) { const n = all.filter(x => x.words.has(w)).length; if (n) weight[w] = Math.log(1 + all.length / n); }
+  const RARE = Math.log(1 + 1 / .07), sum = ws => ws.reduce((n, w) => n + (weight[w] || 0), 0);
+  // a title is the same when each holds most of the other's words, and one of them is rare for this maker
+  const sameName = (name, title) => {
+    const hits = name.filter(w => title.includes(w));
+    return hits.length > title.length * .5 && hits.some(w => weight[w] >= RARE) && sum(hits) >= sum(name) * .5 && name.filter(w => weight[w]).length >= name.length * .5;
+  };
   for (const x of all) {
-    x.score = full ? sum(x.hits) / full : 0;
-    // a title is the same when each holds most of the other's words, and one of them is rare for this maker
-    const core = coreTitle(x.l[0]), mine = core.length ? core : keyWords(x.l[0]);
-    x.same = x.score >= .5 && (maker.b || (known >= want.length * .5 && x.hits.some(w => weight[w] >= Math.log(1 + 1 / .07)) && mine.filter(w => want.includes(w)).length > mine.length * .5));
+    x.score = Math.max(0, ...names.map(name => sum(name.filter(w => x.words.has(w))) / (sum(name) || 1)));
+    x.same = maker.b ? x.score >= .5 : names.length > 0 && titleNames(x.l[0]).some(title => names.some(name => sameName(name, title)));
   }
   let kind = maker.b ? '' : scanKind(d), other = false;
   let pool = all.filter(x => maker.b ? x.same : kind ? x.kind === kind : x.kind !== 'after');
@@ -151,15 +159,18 @@ async function soldFor(d) {
   const maker = name && await findMaker(art ? name : HOUSE_NAME[name] || name, !art);
   return maker ? likeLots(maker, d) : null;
 }
-/* The estimate, moved toward those prices. Tested on 196 lots whose sale price was known and hidden from the estimate
-   (README, "How good is the estimate"): the AI alone ran high and was too sure of itself, and half to double this
-   figure held the real price 6 times in 10. */
+/* The estimate, moved toward those prices. The weights and ranges come from a test on lots whose sale price was known
+   and hidden from the estimate (README, "How good is the estimate"). The AI knows how a work ranks but not what an
+   artist sells for, so the sold prices lead. The exception: a high figure far above them, with no sale of the same
+   title to settle it. That is how the AI marks a famous or major work, and there it was closer more often than not. */
 function priceFromSales(d, s) {
   const known = s.house || (s.kind && /^(original|limited_edition_print)$/.test(d.art_form || ''));
   if (!known || (s.n < 2 && !s.same)) return null;
-  const sold = Math.log(s.same || s.mid), w = d.est_value_usd > 0 ? (s.house ? .5 : .75) : 1;
-  const est = Math.exp(w * sold + (1 - w) * Math.log(d.est_value_usd || 1));
-  return { est, low: est / 2, high: est * 2 };
+  const sold = s.same || s.mid, ai = d.est_value_usd > 0 ? d.est_value_usd : 0;
+  const major = !s.house && !s.same && ai >= 25000 && ai >= 5 * sold;
+  const w = !ai ? 1 : s.house ? .5 : major ? .25 : .75, k = major ? 3 : 2;
+  const est = Math.exp(w * Math.log(sold) + (1 - w) * Math.log(ai || 1));
+  return { est, low: est / k, high: est * k, major };
 }
 
 /* 2. Sale sentences in the artist's own Wikipedia article (text CC BY-SA 4.0), shown as written and linked. */
