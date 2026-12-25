@@ -19,8 +19,17 @@ exports.handler = async event => {
   if (!process.env.GEMINI_API_KEY) return json(500, { error: { message: 'GEMINI_API_KEY is not set' } }, cors);
   if ((event.body || '').length > MAX_BODY) return json(413, { error: { message: 'request too large' } }, cors);
 
-  let path, body;
-  try { ({ path, body } = JSON.parse(event.body)); } catch { return json(400, { error: { message: 'invalid JSON' } }, cors); }
+  let path, body, pass, credential;
+  try { ({ path, body, pass, credential } = JSON.parse(event.body)); } catch { return json(400, { error: { message: 'invalid JSON' } }, cors); }
+  // Same check as api/gemini.js: a Google sign-in token buys a pass, and every request needs the pass.
+  const { newPass, validPass } = await import('../../lib/session.mjs');
+  if (credential) {
+    try {
+      const made = await newPass(credential);
+      return made ? json(200, { pass: made }, cors) : json(401, { error: { message: 'sign-in needed' } }, cors);
+    } catch { return json(503, { error: { message: 'could not check the sign-in' } }, cors); }
+  }
+  if (!await validPass(pass)) return json(401, { error: { message: 'sign-in needed' } }, cors);
   if (typeof path !== 'string' || !PATHS.some(p => p.test(path))) return json(400, { error: { message: 'path not allowed' } }, cors);
 
   const ctl = new AbortController();

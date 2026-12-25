@@ -27,7 +27,7 @@
   <ul>
     <li>Your scan history, the photos in it, your collections, notes and your own valuations.</li>
     <li>Your settings, and your own Gemini key if you add one.</li>
-    <li>If you sign in with Google: your name, email address and profile picture, as Google gives them to this page. Valuater does not send them anywhere. Signing in unlocks AI scan and chat, and nothing else changes.</li>
+    <li>If you sign in with Google: your name, email address and profile picture, as Google gives them to this page, and a 30-day pass for AI scan and chat. Signing in unlocks AI scan and chat, and nothing else changes.</li>
     <li>Price records you import as CSV.</li>
   </ul>
   <p>Nothing here is uploaded or synced. Clearing your browser data, or <strong>Settings, Clear history</strong>, removes it.</p>
@@ -51,6 +51,7 @@
 
   <h2>Google Sign-In</h2>
   <p>The sign-in button is Google's own. Its script loads from accounts.google.com, and Google may set its own cookies when you use it. You can skip it and browse everything. AI scan and chat need the sign-in.</p>
+  <p>When you sign in, Google's sign-in token, which holds your name, email address and picture link, goes once to the same function on Vercel. It checks that Google signed the token and answers with a pass for 30 days. It does not store the token, and the pass holds only an end date and a signature, nothing about you.</p>
 
   <h2>Fetched without any of your data</h2>
   <ul>
