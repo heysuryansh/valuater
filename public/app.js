@@ -634,10 +634,18 @@ function decodeJwt(cred) {
   const json = decodeURIComponent(atob(part).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
   return JSON.parse(json);
 }
-function onGoogleCredential(resp) {
+/* Google's token is checked once by the proxy, which answers with a 30-day pass for AI scan and chat. */
+async function getPass(credential) {
+  const r = await fetch(PROXY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential }), signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error('pass ' + r.status);
+  return (await r.json()).pass;
+}
+const hasPass = () => !!user && parseInt(user.pass) * 1000 > Date.now();
+async function onGoogleCredential(resp) {
   try {
     const p = decodeJwt(resp.credential);
-    user = { name: p.name || p.email, given: p.given_name || '', email: p.email, picture: p.picture || '', sub: p.sub };
+    const pass = await getPass(resp.credential);
+    user = { name: p.name || p.email, given: p.given_name || '', email: p.email, picture: p.picture || '', sub: p.sub, pass };
     save(LS.user, user);
     enterApp();
     toast(`Signed in as ${user.name}`);
@@ -766,7 +774,7 @@ function openSample() {
 }
 /* Gate for AI features. Returns true when the caller should stop. */
 function aiGate() {
-  if (isGuest() && GATED) {
+  if (GATED && (isGuest() || !hasPass())) { // a guest, or a sign-in whose pass has run out
     toast(t('sign_in_ai'));
     user = null;
     localStorage.removeItem(LS.user);
@@ -1132,6 +1140,10 @@ function extractJson(text) {
 }
 
 function apiErr(status, detail) {
+  if (status === 401 && detail === 'sign-in needed') { // the pass was ended on the server: the next try opens the sign-in
+    if (user) { delete user.pass; save(LS.user, user); }
+    return new Error(t('sign_in_ai'));
+  }
   if (status === 400 && /API key/i.test(detail)) return new Error('That Gemini API key looks invalid. Check it in Settings.');
   if (status === 401 || status === 403) return new Error('The API key was rejected (restricted or disabled). Check it in Settings.');
   if (status === 429) return new Error(t('err_busy'));
@@ -1150,17 +1162,16 @@ const isModelGone = (status, detail) =>
    legacy generateContent endpoint if the Interactions endpoint is missing.
    parts: array of {type:'text', text} | {type:'image', mime_type, data}.
    Returns the model's raw output text. */
-/* Single request path: serverless proxy first (key stays server-side),
-   direct call with the local key only when the proxy is not deployed. */
+/* A visitor's own key goes straight to Google. Without one, the serverless proxy adds the shared key. */
 async function aiFetch(path, body, apiKey) {
-  if (CONFIG.USE_PROXY && !proxyDead) {
+  if (!apiKey && CONFIG.USE_PROXY && !proxyDead) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 25000); // never hang the UI
     try {
       const r = await fetch(PROXY_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path, body }),
+        body: JSON.stringify({ path, body, pass: user && user.pass }),
         signal: ctl.signal,
       });
       // Only a hard 404 means the function genuinely is not deployed here.

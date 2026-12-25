@@ -1,7 +1,9 @@
 // Vercel version of the proxy: forwards one Gemini request so the API key stays on the server.
 // Runs on the edge network, close to the visitor and with no cold start.
+// A caller first trades a Google sign-in token for a pass ({ credential }), then sends the pass with each request.
 // Set GEMINI_API_KEY in the project's environment. ALLOWED_ORIGINS is a comma-separated
 // list of other sites that may call this function, such as a GitHub Pages copy.
+import { newPass, validPass } from '../lib/session.mjs';
 export const config = { runtime: 'edge' };
 
 const GLA = 'https://generativelanguage.googleapis.com';
@@ -31,6 +33,13 @@ export default async function handler(req) {
   let data = null;
   try { data = await req.json(); } catch {}
   if (!data || typeof data !== 'object') return fail(400, 'invalid JSON');
+  if (data.credential) {
+    try {
+      const pass = await newPass(data.credential);
+      return pass ? new Response(JSON.stringify({ pass }), { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : fail(401, 'sign-in needed');
+    } catch { return fail(503, 'could not check the sign-in'); }
+  }
+  if (!await validPass(data.pass)) return fail(401, 'sign-in needed');
   const { path, body } = data;
   if (typeof path !== 'string' || !PATHS.some(p => p.test(path))) return fail(400, 'path not allowed');
 

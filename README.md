@@ -93,7 +93,7 @@ The sale price of each lot was hidden, the estimate made, and the two compared. 
 - **Never change a saved value on its own.** A scan you saved earlier keeps its estimate. When new prices match it, a button offers to update it.
 - **Verify what can be verified.** A barcode is read on the device and matched against open product databases, and the match is shown as verified. Everything else is marked as the model's best reading, with a confidence figure.
 - **Fast answer first, detail after.** Identity and value arrive first. The price trend and similar items load after the result is already on screen.
-- **Your collection stays with you.** Scans and collections live in your browser, signed in or not. No server keeps an account of you, and the only server is a function that passes a scan to Gemini without storing it.
+- **Your collection stays with you.** Scans and collections live in your browser, signed in or not. No server keeps an account of you, and the only server is a function that checks your sign-in and passes a scan to Gemini, storing neither.
 
 ## What leaves your browser
 
@@ -124,7 +124,12 @@ There is no build step. Serve the `public` folder:
 npx serve public
 ```
 
-**With a shared key, so visitors need none.** `api/gemini.js` (Vercel) and `netlify/functions/gemini.js` (Netlify) forward requests to Gemini and keep the key on the server. Deploy this repo to either, set `GEMINI_API_KEY` in the environment, add the site that hosts the app to `ALLOWED_ORIGINS`, and set `PROXY_URL` in `public/app.js`. The live site uses the Vercel one.
+**With a shared key, so visitors need none.** `api/gemini.js` (Vercel) and `netlify/functions/gemini.js` (Netlify) forward requests to Gemini and keep the key on the server. They answer only people who signed in with Google: the app sends Google's token once, `lib/session.mjs` checks Google's signature, and the visitor gets a pass for 30 days. The live site uses the Vercel one. To run your own:
+
+1. Deploy this repo and set `GEMINI_API_KEY` in the environment. Changing it later signs everyone out.
+2. Create a Google OAuth client (web application) with your address as an authorised JavaScript origin. Put its ID in `GOOGLE_CLIENT_ID`, both in the environment and in `public/app.js`.
+3. In `public/app.js`, set `PROXY_URL` and add your address to `GATED`, so visitors are asked to sign in.
+4. If the app is hosted on another address than the function, add that address to `ALLOWED_ORIGINS` in the environment.
 
 ## Licence
 
