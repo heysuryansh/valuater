@@ -466,6 +466,8 @@ body.sel-mode .main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 
 .cond-row{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
 .cond-label{font-size:var(--t-xs);font-weight:600;color:var(--muted)}
+.value-card.is-busy .money,.value-card.is-busy .value-range,.value-card.is-busy .value-basis{opacity:.35}
+.value-card.is-busy .segmented button[aria-checked="true"]{animation:evPulse .7s ease-in-out infinite alternate}
 
 .value-card .money{font-size:var(--t-2xl);font-weight:700;letter-spacing:-.8px;line-height:1.1}
 .value-card .val-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
@@ -728,7 +730,7 @@ a.ev-row:hover{background:var(--surface-2)}
 .ev-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none;font-weight:600}
 .ev-skel{height:56px;border-radius:var(--r-md);background:var(--surface-2);animation:evPulse 1.2s ease-in-out infinite alternate}
 @keyframes evPulse{to{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.ev-skel{animation:none}}
+@media (prefers-reduced-motion:reduce){.ev-skel,.value-card.is-busy .segmented button[aria-checked="true"]{animation:none}}
 
 /* privacy note on Scan, tappable alternates */
 .scan-privacy{margin-top:6px;font-size:var(--t-xs)}

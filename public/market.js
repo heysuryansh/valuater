@@ -236,7 +236,7 @@ function priceRecord(rec, setEstimate) {
   return pricing.get(rec);
 }
 /* The item is now something else (scanned again, or that was undone): lookups still running are ignored. */
-function dropPrices(rec) { rec.scanNo = (rec.scanNo || 0) + 1; pricing.delete(rec); gathering.delete(rec); }
+function dropLookups(rec) { rec.scanNo = (rec.scanNo || 0) + 1; pricing.delete(rec); gathering.delete(rec); enriching.delete(rec); }
 async function findPrices(rec, setEstimate) {
   const d = rec.data, scan = rec.scanNo, kind = evKind(d), ev = { rows: ownRecordRows(d), failed: [], ts: Date.now() };
   const card = kind === 'trading_card' && CARD_SOURCES[cardGame(d)];
@@ -270,12 +270,11 @@ function useMarketPrice(rec) {
 async function gatherEvidence(rec) {
   if (rec.sample || gathering.has(rec) || (rec.evidence && rec.evidence.done)) return;
   const scan = rec.scanNo, stale = () => rec.scanNo !== scan;
-  const show = () => { if (currentRecord === rec) renderResult(rec, { keepScroll: true }); };
   gathering.add(rec);
-  show();
+  refreshResult(rec);
   await priceRecord(rec);
   if (stale()) return;
-  show();
+  refreshResult(rec);
   const d = rec.data, ev = rec.evidence;
   try {
     if (evKind(d) === 'artwork' && d.artist && d.art_form !== 'reproduction') {
@@ -288,7 +287,7 @@ async function gatherEvidence(rec) {
   if (!ev.done) pricing.delete(rec); // asked again the next time this scan is opened
   gathering.delete(rec);
   persistHistory();
-  show();
+  refreshResult(rec);
 }
 
 /* ---------- render ---------- */
