@@ -164,7 +164,7 @@ const I18N = {
     add_field: 'Add a field',
     own_value_hint: 'Amount in {cur}. Shown in My Assets and in lists. Clear it to go back to the estimate.',
     ev_title: 'Market evidence', ev_checking: 'Checking sources…', ev_pricing: 'Checking sold prices…', ev_own: 'Your records', ev_lots: 'Sold lots',
-    ev_lead: '<strong>{n} {what}</strong> sold at auction, {when}.', ev_most: '7 in 10 went for', ev_from_to: 'They went for',
+    ev_lead: '<strong>{n} {what}</strong> sold at auction, {when}.', ev_most: '{k} of {n} went for', ev_from_to: 'They went for', ev_stop: '.',
     ev_kinds: {
       painting: ['painting by {maker}', 'paintings by {maker}'], paper: ['work on paper by {maker}', 'works on paper by {maker}'],
       print: ['print by {maker}', 'prints by {maker}'], photo: ['photograph by {maker}', 'photographs by {maker}'],
@@ -305,7 +305,7 @@ const I18N = {
     add_field: '\u095e\u0940\u0932\u094d\u0921 \u091c\u094b\u0921\u093c\u0947\u0902',
     own_value_hint: '\u0930\u093e\u0936\u093f {cur} \u092e\u0947\u0902\u0964 \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0914\u0930 \u0938\u0942\u091a\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u0926\u093f\u0916\u0947\u0917\u0940\u0964 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u092a\u0930 \u0932\u094c\u091f\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0916\u093e\u0932\u0940 \u0915\u0930\u0947\u0902\u0964',
     ev_title: 'बाज़ार के प्रमाण', ev_checking: 'स्रोत जाँच रहे हैं…', ev_pricing: 'बिकी कीमतें जाँच रहे हैं…', ev_own: 'आपके रिकॉर्ड', ev_lots: 'बिके हुए लॉट',
-    ev_lead: '<strong>{what}: {n}</strong>, नीलामी में बिक्री {when}।', ev_most: '10 में से 7 की कीमत:', ev_from_to: 'कीमत:',
+    ev_lead: '<strong>{what}: {n}</strong>, नीलामी में बिक्री {when}।', ev_most: '{n} में से {k} की कीमत:', ev_from_to: 'कीमत:', ev_stop: '।',
     ev_kinds: {
       painting: ['{maker} की पेंटिंग', '{maker} की पेंटिंग'], paper: ['काग़ज़ पर {maker} का काम', 'काग़ज़ पर {maker} के काम'],
       print: ['{maker} का प्रिंट', '{maker} के प्रिंट'], photo: ['{maker} की तस्वीर', '{maker} की तस्वीरें'],

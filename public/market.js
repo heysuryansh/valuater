@@ -312,7 +312,7 @@ function priceStrip(s, est) {
   const x = v => (3 + 94 * (Math.log(v) - lo) / (hi - lo)).toFixed(1);
   const m = fmtShort, at = est && +x(est);
   return `<div class="ev-strip" role="img" aria-label="${esc(`${m(s.prices[0])} – ${m(s.prices[s.prices.length - 1])}${est ? `. ${t('ev_estimate')} ${m(est)}` : ''}`)}">
-    ${s.n > 4 ? `<span class="ev-band" style="left:${x(s.most[0])}%;right:${(100 - x(s.most[1])).toFixed(1)}%"></span>` : ''}
+    ${s.inside < s.n ? `<span class="ev-band" style="left:${x(s.most[0])}%;right:${(100 - x(s.most[1])).toFixed(1)}%"></span>` : ''}
     ${s.prices.map(v => `<i style="left:${x(v)}%" title="${m(v)}"></i>`).join('')}
     ${est ? `<b style="left:${at}%"><span class="${at > 70 ? 'to-left' : at < 30 ? 'to-right' : ''}">${t('ev_estimate')}</span></b>` : ''}
   </div>
@@ -321,13 +321,12 @@ function priceStrip(s, est) {
 function soldHtml(rec) {
   const s = rec.evidence.sold, d = rec.data, m = fmtShort;
   const what = t('ev_kinds')[s.house ? 'lot' : s.kind || 'work'][s.n === 1 ? 0 : 1].replace('{maker}', esc(s.maker));
-  const span = s.n > 4 ? s.most : [s.prices[0], s.prices[s.prices.length - 1]];
   const rows = s.rows.map(r => ({ source: `${r.house}, ${evDay(r.date)}`, title: r.title || r.medium || s.maker, url: r.url, usd: r.usd, tag: r.same ? t('ev_same') : '',
     sub: [r.medium, r.size, new Intl.NumberFormat('en', { style: 'currency', currency: r.cur, maximumFractionDigits: 0 }).format(r.price)].filter(Boolean).join(', ') }));
   const why = d.ai ? `${t(!d.ai.est ? 'ev_mix_none' : s.house ? 'ev_mix_half' : 'ev_mix')}${d.ai.est ? ` ${t('ev_ai_said')} ${m(d.ai.est)}.` : ''}`
     : s.kind === 'after' ? t('ev_after') : s.other ? t('ev_other') : !s.house && !/^(original|limited_edition_print)$/.test(d.art_form || '') ? t('ev_unsure') : s.n < 2 ? t('ev_few') : '';
   return `<p class="ev-lead">${t('ev_lead').replace('{n}', s.n).replace('{what}', what).replace('{when}', evMonth(s.from) + ' – ' + evMonth(s.to, true))}
-      ${s.n > 1 ? `${t(s.n > 4 ? 'ev_most' : 'ev_from_to')} <strong>${m(span[0])} – ${m(span[1])}</strong>.` : ''}</p>
+      ${s.n > 1 ? `${t(s.inside < s.n ? 'ev_most' : 'ev_from_to').replace('{k}', s.inside).replace('{n}', s.n)} <strong>${m(s.most[0])} – ${m(s.most[1])}</strong>${t('ev_stop')}` : ''}</p>
     ${priceStrip(s, d.est_value_usd)}
     ${evList(rows.slice(0, 3))}
     ${rows.length > 3 ? `<details class="ev-more"><summary>${t('ev_more').replace('{n}', rows.length - 3)}</summary>${evList(rows.slice(3))}</details>` : ''}

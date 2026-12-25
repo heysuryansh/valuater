@@ -134,9 +134,10 @@ function likeLots(maker, d) {
   if (!pool.length) return null;
   pool.sort((a, b) => b.same - a.same || (a.same ? b.score - a.score : 0) || NO_TITLE.test(foldText(a.l[0])) - NO_TITLE.test(foldText(b.l[0])) || b.l[10].localeCompare(a.l[10]) || b.usd - a.usd);
   const sorted = list => list.map(x => x.usd).sort((a, b) => a - b), v = sorted(pool), same = maker.b ? [] : sorted(pool.filter(x => x.same));
-  const at = q => Math.round(quantile(v, q));
+  const cut = Math.floor(v.length * .15); // the odd very low and very high sale
   return {
-    maker: maker.n, house: !!maker.b, kind, other, n: v.length, from, to, mid: at(.5), most: [at(.15), at(.85)],
+    maker: maker.n, house: !!maker.b, kind, other, n: v.length, from, to, mid: Math.round(quantile(v, .5)),
+    most: [v[cut], v[v.length - 1 - cut]].map(Math.round), inside: v.length - 2 * cut, // so many of the n sold between these two
     same: same.length ? Math.round(quantile(same, .5)) : null, // median of the same title
     prices: (v.length > 48 ? Array.from({ length: 48 }, (_, i) => quantile(v, i / 47)) : v).map(Math.round),
     rows: pool.slice(0, 6).map(({ l, usd, same }) => ({
