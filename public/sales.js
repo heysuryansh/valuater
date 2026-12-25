@@ -127,14 +127,16 @@ function likeLots(maker, d) {
     const core = coreTitle(x.l[0]), mine = core.length ? core : keyWords(x.l[0]);
     x.same = x.score >= .5 && (maker.b || (known >= want.length * .5 && x.hits.some(w => weight[w] >= Math.log(1 + 1 / .07)) && mine.filter(w => want.includes(w)).length > mine.length * .5));
   }
-  const kind = maker.b ? '' : scanKind(d);
-  const pool = all.filter(x => maker.b ? x.same : kind ? x.kind === kind : x.kind !== 'after');
+  let kind = maker.b ? '' : scanKind(d), other = false;
+  let pool = all.filter(x => maker.b ? x.same : kind ? x.kind === kind : x.kind !== 'after');
+  // an original with no sale of its own kind: the maker's other works are context, and do not move the estimate
+  if (!pool.length && kind && d.art_form === 'original') { pool = all.filter(x => x.kind !== 'after'); kind = ''; other = true; }
   if (!pool.length) return null;
   pool.sort((a, b) => b.same - a.same || (a.same ? b.score - a.score : 0) || NO_TITLE.test(foldText(a.l[0])) - NO_TITLE.test(foldText(b.l[0])) || b.l[10].localeCompare(a.l[10]) || b.usd - a.usd);
   const sorted = list => list.map(x => x.usd).sort((a, b) => a - b), v = sorted(pool), same = maker.b ? [] : sorted(pool.filter(x => x.same));
   const at = q => Math.round(quantile(v, q));
   return {
-    maker: maker.n, house: !!maker.b, kind, n: v.length, from, to, mid: at(.5), most: [at(.15), at(.85)],
+    maker: maker.n, house: !!maker.b, kind, other, n: v.length, from, to, mid: at(.5), most: [at(.15), at(.85)],
     same: same.length ? Math.round(quantile(same, .5)) : null, // median of the same title
     prices: (v.length > 48 ? Array.from({ length: 48 }, (_, i) => quantile(v, i / 47)) : v).map(Math.round),
     rows: pool.slice(0, 6).map(({ l, usd, same }) => ({
@@ -148,7 +150,7 @@ async function soldFor(d) {
   const maker = name && await findMaker(art ? name : HOUSE_NAME[name] || name, !art);
   return maker ? likeLots(maker, d) : null;
 }
-/* The estimate, moved toward those prices. Tested on 214 lots whose sale price was known and hidden from the estimate
+/* The estimate, moved toward those prices. Tested on 196 lots whose sale price was known and hidden from the estimate
    (README, "How good is the estimate"): the AI alone ran high and was too sure of itself, and half to double this
    figure held the real price 6 times in 10. */
 function priceFromSales(d, s) {

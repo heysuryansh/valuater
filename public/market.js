@@ -284,7 +284,8 @@ async function gatherEvidence(rec) {
     } else if (evKind(d) === 'other' && typeof rolexRows === 'function') ev.rows.push(...await rolexRows(d));
   } catch { ev.failed.push(t('ev_reported')); }
   if (stale()) return;
-  ev.done = true;
+  ev.done = !ev.failed.length;
+  if (!ev.done) pricing.delete(rec); // asked again the next time this scan is opened
   gathering.delete(rec);
   persistHistory();
   show();
@@ -324,7 +325,7 @@ function soldHtml(rec) {
   const rows = s.rows.map(r => ({ source: `${r.house}, ${evDay(r.date)}`, title: r.title || r.medium || s.maker, url: r.url, usd: r.usd, tag: r.same ? t('ev_same') : '',
     sub: [r.medium, r.size, new Intl.NumberFormat('en', { style: 'currency', currency: r.cur, maximumFractionDigits: 0 }).format(r.price)].filter(Boolean).join(', ') }));
   const why = d.ai ? `${t(!d.ai.est ? 'ev_mix_none' : s.house ? 'ev_mix_half' : 'ev_mix')}${d.ai.est ? ` ${t('ev_ai_said')} ${m(d.ai.est)}.` : ''}`
-    : s.kind === 'after' ? t('ev_after') : !s.house && !/^(original|limited_edition_print)$/.test(d.art_form || '') ? t('ev_unsure') : s.n < 2 ? t('ev_few') : '';
+    : s.kind === 'after' ? t('ev_after') : s.other ? t('ev_other') : !s.house && !/^(original|limited_edition_print)$/.test(d.art_form || '') ? t('ev_unsure') : s.n < 2 ? t('ev_few') : '';
   return `<p class="ev-lead">${t('ev_lead').replace('{n}', s.n).replace('{what}', what).replace('{when}', evMonth(s.from) + ' – ' + evMonth(s.to, true))}
       ${s.n > 1 ? `${t(s.n > 4 ? 'ev_most' : 'ev_from_to')} <strong>${m(span[0])} – ${m(span[1])}</strong>.` : ''}</p>
     ${priceStrip(s, d.est_value_usd)}
@@ -337,7 +338,7 @@ function priceBasis(rec) {
   const d = rec.data, ev = rec.evidence, sold = ev && ev.sold;
   if (d.ai && d.ai.from) return t('ev_basis_card').replace('{s}', esc(d.ai.from));
   if (d.ai && sold) return t('ev_basis')[sold.n === 1 ? 0 : 1].replace('{n}', sold.n);
-  return ev && ev.done && evKind(d) === 'artwork' && !sold && d.est_value_usd != null ? t('ev_basis_ai') : '';
+  return ev && !gathering.has(rec) && evKind(d) === 'artwork' && !sold && d.est_value_usd != null ? t('ev_basis_ai') : '';
 }
 const artLinks = artist => [
   ["Christie's", 'https://www.christies.com/en/search?entry=' + enc(artist) + '&page=1&sortby=relevance&tab=sold_lots'],
@@ -361,7 +362,7 @@ function evidenceHtml(rec) {
     ${evList(found)}
     ${marketPrice(rec) && rec.customValueUsd == null ? `<button class="btn-ghost ev-use" type="button" data-ev-price>${t('ev_apply')}</button>` : ''}
     ${told.length ? `<h4 class="ev-h">${t('ev_reported')}</h4>${evList(told)}<p class="ev-note">${t('ev_reported_note')}</p>` : ''}
-    ${!priced && !busy ? `<p class="ev-note">${t(d.art_form === 'reproduction' ? 'ev_repro' : 'ev_none')}</p>` : ''}
+    ${!priced && !busy && !failed.length ? `<p class="ev-note">${t(d.art_form === 'reproduction' ? 'ev_repro' : 'ev_none')}</p>` : ''}
     ${kind === 'trading_card' && found.length && !found.some(r => r.comparable) ? `<p class="ev-note">${t('ev_ambiguous')}</p>` : ''}
     ${failed.length ? `<p class="ev-note">${t('ev_failed')} ${esc(failed.join(', '))}</p>` : ''}
     ${art ? `<div class="ev-links"><span>${t('ev_lookup')}</span>${artLinks(d.artist).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>` : ''}

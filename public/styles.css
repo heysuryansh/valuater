@@ -700,6 +700,7 @@ a.ev-row:hover{background:var(--surface-2)}
 .ev-price{flex:none;font-family:var(--font-display);font-weight:600;font-size:var(--t-sm);text-align:right;max-width:42%}
 .ev-sum{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:var(--t-sm)}
 .ev-lead{margin:0 2px;font-size:var(--t-base);line-height:1.5}
+.ev-sum+.ev-lead,.ev-list+.ev-lead{margin-top:16px}
 .ev-strip{position:relative;height:52px;margin:14px 2px 0}
 .ev-strip::before{content:"";position:absolute;left:0;right:0;top:36px;height:1px;background:var(--line)}
 .ev-band{position:absolute;top:26px;height:21px;border-radius:var(--r-sm);background:var(--surface-2)}

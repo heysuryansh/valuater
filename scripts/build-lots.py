@@ -5,7 +5,7 @@ Source: "Art and Collectibles Auction Results" by PandorLabs (pandorlabs.com), C
 https://huggingface.co/datasets/pandorlabs/art-auction-results
 The licence allows sharing part of the data, not changed data. So rows and columns are left out, and long texts end
 in "…", but every value that is kept is as published. The names in "n" and "k" are this app's own index to the rows;
-sorting lots into prints, paintings and so on happens in the app (public/lots.js), not in these files.
+sorting lots into prints, paintings and so on happens in the app (public/sales.js), not in these files.
 
   pip install pyarrow && python3 scripts/build-lots.py auction_results_2026h1.parquet public/data/lots
 """
