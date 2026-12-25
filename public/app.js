@@ -81,6 +81,9 @@ let capturedThumb = null;  // dataURL for history lists (256px)
 let capturedFrom = null;   // 'camera' | 'file': where Retake should return to
 let scanRun = 0;           // bumps on every scan and every cancel; a stale answer is dropped
 let currentRecord = null;  // record shown in result view
+// Under way for a scan. Kept beside the record, not in it, so that it is never saved.
+const enriching = new WeakSet();  // its price trend and similar items are on their way
+const redoing = new WeakMap();    // it is being read again: {}, or what was picked, { form } or { alt }
 let trendChart = null;
 let gsiReady = false;
 let analyzing = false;
@@ -151,6 +154,7 @@ const I18N = {
     about_note: 'Valuater v3.0 · Values are estimates, not financial advice. No account: history, collections and settings stay in this browser. A photo you scan is sent to Google Gemini to identify it.',
     save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
+    form_label: 'This work is', form_original: 'Original', form_edition: 'Edition', form_copy: 'Reproduction',
     by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
     typical_range: 'Likely range', ai_estimate: 'AI estimate',
     about_product: 'About this item', could_also_be: 'Could also be', details: 'Details',
@@ -174,15 +178,15 @@ const I18N = {
     ev_estimate: 'Estimate', ev_same: 'Same title', ev_more: 'Show {n} more',
     ev_mix: 'The estimate is three parts these prices, one part the AI’s reading of your photo.', ev_mix_half: 'The estimate is half these prices, half the AI’s reading of your photo.',
     ev_mix_none: 'The estimate comes from these prices.', ev_ai_said: 'On its own the AI said',
-    ev_after: 'This looks like a reproduction, so only works sold as “after” the artist are shown. They have not moved the estimate.',
-    ev_unsure: 'The photo does not settle whether this is an original, a limited edition or a reproduction, so these prices have not moved the estimate. Say which it is under “Scan again” to use them.',
+    ev_after: 'Valued as a reproduction, so only works sold as “after” the artist are shown. They have not moved the estimate.',
+    ev_unsure: 'The photo does not settle whether this is an original, a limited edition or a reproduction, so these prices have not moved the estimate. Say which it is under the value to use them.',
     ev_other: 'None of them is the same kind of work, so they have not moved the estimate.', ev_few: 'One sale is too few to move the estimate.', ev_credit: 'Prices include the buyer’s premium. Sold lots:',
     ev_basis: ['Based on 1 sold price', 'Based on {n} sold prices'], ev_basis_card: 'Market price of this exact card, from {s}', ev_basis_ai: 'AI guess, not checked against sales',
     ev_apply: 'Update the estimate with these prices', ev_updated: 'Estimate updated',
     ev_reported: 'Reported sales', ev_reported_note: 'The press mostly reports the highest sales. These show how far the artist’s prices reach, not what this work is worth.',
     ev_asking: 'median asking price', ev_listings: 'listings',
     ev_none: 'No sold price matched this item, so the range is the AI’s guess alone. Treat it as a rough guide.',
-    ev_repro: 'This looks like a reproduction. Prices for the artist’s original works do not apply to it.',
+    ev_repro: 'Valued as a reproduction, so prices for the artist’s original works do not apply. If it is an original or an edition, say so under the value.',
     ev_ambiguous: 'More than one printing matches this card, so no single price is set. Open a row to see which one is yours.',
     ev_range: 'Matching records', ev_use: 'Use as my value', ev_used: 'Value set from market evidence',
     ev_failed: 'Could not reach:', ev_lookup: 'Look up this artist',
@@ -292,6 +296,7 @@ const I18N = {
     about_note: 'Valuater v3.0 · मूल्य अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास, संग्रह और सेटिंग इसी ब्राउज़र में रहते हैं। स्कैन की गई फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है।',
     save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
+    form_label: 'यह कृति है', form_original: 'मूल', form_edition: 'सीमित संस्करण', form_copy: 'प्रतिकृति',
     by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
     typical_range: 'संभावित दायरा', ai_estimate: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
     about_product: 'इस वस्तु के बारे में', could_also_be: '\u092f\u0939 \u092d\u0940 \u0939\u094b \u0938\u0915\u0924\u093e \u0939\u0948', details: '\u0935\u093f\u0935\u0930\u0923',
@@ -315,15 +320,15 @@ const I18N = {
     ev_estimate: 'अनुमान', ev_same: 'वही शीर्षक', ev_more: '{n} और दिखाएँ',
     ev_mix: 'अनुमान में तीन हिस्से ये कीमतें हैं और एक हिस्सा आपकी फ़ोटो पर एआई की राय।', ev_mix_half: 'अनुमान में आधा हिस्सा ये कीमतें हैं और आधा आपकी फ़ोटो पर एआई की राय।',
     ev_mix_none: 'अनुमान इन्हीं कीमतों से है।', ev_ai_said: 'सिर्फ़ एआई का अनुमान था',
-    ev_after: 'यह प्रतिकृति लगती है, इसलिए सिर्फ़ वे कृतियाँ दिखाई हैं जो कलाकार की नक़ल के रूप में बिकीं। इनसे अनुमान नहीं बदला।',
-    ev_unsure: 'फ़ोटो से तय नहीं होता कि यह मूल कृति है, सीमित संस्करण है या प्रतिकृति, इसलिए इन कीमतों से अनुमान नहीं बदला। “दोबारा स्कैन करें” में बताएँ कि यह क्या है, तब ये कीमतें जुड़ेंगी।',
+    ev_after: 'मूल्य प्रतिकृति के रूप में लगाया गया है, इसलिए सिर्फ़ वे कृतियाँ दिखाई हैं जो कलाकार की नक़ल के रूप में बिकीं। इनसे अनुमान नहीं बदला।',
+    ev_unsure: 'फ़ोटो से तय नहीं होता कि यह मूल कृति है, सीमित संस्करण है या प्रतिकृति, इसलिए इन कीमतों से अनुमान नहीं बदला। ऊपर मूल्य के नीचे चुनें कि यह क्या है, तब ये कीमतें जुड़ेंगी।',
     ev_other: 'इनमें से कोई इसी तरह की कृति नहीं है, इसलिए इनसे अनुमान नहीं बदला।', ev_few: 'एक ही बिक्री से अनुमान नहीं बदला जाता।', ev_credit: 'कीमतों में खरीदार का प्रीमियम शामिल है। बिके लॉट:',
     ev_basis: ['1 बिकी कीमत पर आधारित', '{n} बिकी कीमतों पर आधारित'], ev_basis_card: 'इसी कार्ड का बाज़ार मूल्य, {s} से', ev_basis_ai: 'एआई का अंदाज़ा, बिक्री से मिलाया नहीं गया',
     ev_apply: 'इन कीमतों से अनुमान बदलें', ev_updated: 'अनुमान बदल गया',
     ev_reported: 'ख़बरों में दर्ज बिक्री', ev_reported_note: 'ख़बरों में ज़्यादातर सबसे ऊँची बिक्री आती है। इनसे पता चलता है कि कलाकार की कीमतें कहाँ तक जाती हैं, इस कृति की कीमत नहीं।',
     ev_asking: 'माँगी गई कीमत का मध्य', ev_listings: 'लिस्टिंग',
     ev_none: 'कोई बिकी कीमत नहीं मिली, इसलिए यह रेंज सिर्फ़ एआई का अंदाज़ा है। इसे मोटा अनुमान मानें।',
-    ev_repro: 'यह प्रतिकृति लगती है। कलाकार की मूल कृतियों की कीमतें इस पर लागू नहीं होतीं।',
+    ev_repro: 'मूल्य प्रतिकृति के रूप में लगाया गया है, इसलिए मूल कृतियों की कीमतें इस पर लागू नहीं होतीं। मूल कृति या सीमित संस्करण हो तो ऊपर मूल्य के नीचे चुनें।',
     ev_ambiguous: 'इस कार्ड की एक से ज़्यादा छपाई मिलती है, इसलिए एक दाम तय नहीं किया गया। अपनी छपाई देखने के लिए कोई पंक्ति खोलें।',
     ev_range: 'मिलते रिकॉर्ड', ev_use: 'मेरा मूल्य बनाएँ', ev_used: 'मूल्य बाज़ार के प्रमाण से लिया गया',
     ev_failed: 'इन तक पहुँच नहीं हुई:', ev_lookup: 'इस कलाकार को खोजें',
@@ -1260,24 +1265,23 @@ async function recognize(apiKey, prompt, imageB64, contextText) {
 
 /* Phase 2: fetch trends + similar products after the result is already on screen. */
 async function enrichRecord(rec) {
-  if (rec.enriched || rec.enriching) return;
-  rec.enriching = true;
-  if (currentRecord === rec) renderResult(rec, { keepScroll: true });
+  if (rec.enriched || enriching.has(rec)) return;
+  const scan = rec.scanNo;
+  enriching.add(rec);
+  refreshResult(rec);
+  let extra = null;
   try {
     const d = rec.data;
     const who = `${d.name}${d.brand ? ' by ' + d.brand : ''}${d.variant ? ' (' + d.variant + ')' : ''}${d.est_value_usd != null ? ', currently worth about ' + Math.round(d.est_value_usd) + ' USD' : ''}.`;
     const text = await aiText(effApiKey(), [{ type: 'text', text: ENRICH_PROMPT + '\n\nProduct: ' + who + langDirective() }], ENRICH_SCHEMA);
-    const extra = extractJson(text);
-    rec.data = Object.assign({}, rec.data, extra);
-    rec.enriched = true;
-  } catch (e) {
-    rec.enrichFailed = true;
-  } finally {
-    rec.enriching = false;
-    persistHistory();
-    if (currentRecord === rec) renderResult(rec, { keepScroll: true });
-    renderHistory();
-  }
+    extra = extractJson(text);
+  } catch { /* the result stands without them */ }
+  if (rec.scanNo !== scan) return; // the item has become something else, with a lookup of its own
+  enriching.delete(rec);
+  if (extra) { rec.data = Object.assign({}, rec.data, extra); rec.enriched = true; }
+  persistHistory();
+  refreshResult(rec);
+  renderHistory();
 }
 
 async function analyze() {
@@ -1636,8 +1640,18 @@ function trendDelta(d, range) {
   return Math.round(((pts[pts.length - 1].v - pts[0].v) / pts[0].v) * 100);
 }
 
+/* A redraw for something that arrived in the background. It waits while the user is typing on the result. */
+let redrawLater = false;
+function refreshResult(rec) {
+  if (currentRecord !== rec) return;
+  const at = document.activeElement;
+  if (/^(INPUT|TEXTAREA)$/.test(at && at.tagName) && $('resultScroll').contains(at)) { redrawLater = true; return; }
+  renderResult(rec, { keepScroll: true });
+}
 function renderResult(rec, { keepScroll = false } = {}) {
-  const d = rec.data;
+  redrawLater = false;
+  const d = rec.data, redo = redoing.get(rec);
+  const said = keepScroll && $('feedbackInput') ? $('feedbackInput').value : ''; // a correction not sent yet
   const scroll = keepScroll ? $('resultScroll').scrollTop : 0;
   const range = rec.chartRange || '5y';
   const delta = trendDelta(d, range);
@@ -1685,11 +1699,11 @@ function renderResult(rec, { keepScroll = false } = {}) {
   $('resultScroll').innerHTML = `
     ${rec.sample ? `<p class="sample-note r-full">${esc(t('sample_note'))}</p>` : ''}
     <div class="r-col">
-    <div class="card value-card">
+    <div class="card value-card${redo ? ' is-busy' : ''}">
       <div class="answer">
         <img class="answer-thumb" src="${rec.thumb}" alt="Scanned photo">
         <div class="answer-body">
-          <div class="val-label"><span>${headVal != null ? headLabel : t('no_estimate')}</span></div>
+          <div class="val-label"><span>${redo ? t('reanalysing') : headVal != null ? headLabel : t('no_estimate')}</span></div>
           ${headVal != null ? `<div class="money">${rec.customValueUsd != null || (d.ai && d.ai.from) ? fmtMoney(headVal) : fmtEst(headVal)}</div>` : ''}
           ${rec.customValueUsd != null && d.est_value_usd != null
             ? `<div class="value-range">${t(d.ai ? 'ev_estimate' : 'ai_estimate')} ${fmtEst(d.est_value_usd)}</div>` : ''}
@@ -1698,6 +1712,13 @@ function renderResult(rec, { keepScroll = false } = {}) {
           ${rec.customValueUsd == null && priceBasis(rec) ? `<div class="value-basis">${priceBasis(rec)}</div>` : ''}
         </div>
       </div>
+      ${evKind(d) === 'artwork' && !rec.sample ? `
+      <div class="cond-row">
+        <span class="cond-label" id="formLabel">${t('form_label')}</span>
+        <div class="segmented" id="formSeg" role="radiogroup" aria-labelledby="formLabel">
+          ${FORMS.map(([form, label]) => `<button type="button" data-form="${form}" role="radio" aria-checked="${((redo && redo.form) || d.art_form) === form}"${redo ? ' disabled' : ''}>${t(label)}</button>`).join('')}
+        </div>
+      </div>` : ''}
       ${hasCond ? `
       <div class="cond-row">
         <span class="cond-label">${t('by_condition')}</span>
@@ -1740,11 +1761,11 @@ function renderResult(rec, { keepScroll = false } = {}) {
       ${statTiles.map(t => `<div class="stat-tile"><span>${t[0]}</span><strong>${t[1]}</strong></div>`).join('')}
     </div>` : ''}
 
-    ${showTrend || rec.enriching ? `
+    ${showTrend || enriching.has(rec) ? `
     <div class="card">
       <div class="trend-head"><h3>${t('trend_title')}</h3>${showTrend ? deltaBadge : ''}</div>
       <p class="trend-note">${t('trend_note')}</p>
-      ${rec.enriching ? `<p class="muted p-hint" style="margin:12px 0 0">${t('loading_extras')}</p>` : ''}
+      ${enriching.has(rec) ? `<p class="muted p-hint" style="margin:12px 0 0">${t('loading_extras')}</p>` : ''}
       ${showTrend ? `
       ${flatTrend ? `<p class="trend-flat">${t('trend_flat')}</p>`
         : `<div class="chart-wrap"><canvas id="trendCanvas" aria-label="Modelled price trend chart" role="img"></canvas></div>`}
@@ -1766,7 +1787,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
       ${(d.alternates && d.alternates.length) ? `
         <div style="margin-top:12px">
           <h3 style="margin-bottom:8px">${t('could_also_be')}</h3>
-          <div class="chip-row">${d.alternates.map(a => rec.sample ? `<span class="chip">${esc(a.name)}</span>` : `<button class="chip chip-btn" type="button" data-alt="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>
+          <div class="chip-row">${d.alternates.map(a => rec.sample ? `<span class="chip">${esc(a.name)}</span>` : `<button class="chip chip-btn${redo && redo.alt === a.name ? ' is-busy' : ''}" type="button" data-alt="${esc(a.name)}"${redo ? ' disabled' : ''}>${esc(a.name)}</button>`).join('')}</div>
           ${rec.sample ? '' : `<p class="alt-hint">${t('alt_hint')}</p>`}
         </div>` : ''}
     </div>
@@ -1796,11 +1817,11 @@ function renderResult(rec, { keepScroll = false } = {}) {
       </div>
       <p class="muted p-hint">${t('photos_hint')}</p>
       <label class="field"><span>${t('feedback_label')}</span>
-        <input id="feedbackInput" type="text" autocomplete="off" placeholder="${esc(t('feedback_ph'))}">
+        <input id="feedbackInput" type="text" autocomplete="off" placeholder="${esc(t('feedback_ph'))}" value="${esc(said)}">
       </label>
-      <button id="reanalyzeBtn" class="btn btn-ghost btn-sm" type="button">
+      <button id="reanalyzeBtn" class="btn btn-ghost btn-sm" type="button"${redo ? ' disabled' : ''}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h4"/><path d="M21 16v-4h-4"/><path d="M3.5 12a8.5 8.5 0 0 1 14.9-4.5L21 10"/><path d="M20.5 12a8.5 8.5 0 0 1-14.9 4.5L3 14"/></svg>
-        ${t('reanalyse')}
+        ${t(redo ? 'reanalysing' : 'reanalyse')}
       </button>
       ${rec.reanalyzedAt ? `<p class="muted p-hint" style="margin:9px 0 0">${t('last_reanalysed')} ${fmtDate(rec.reanalyzedAt)}</p>` : ''}
     </div>
@@ -1853,6 +1874,13 @@ function renderResult(rec, { keepScroll = false } = {}) {
   loadSimilarImages(d.similar_products || []);
   updateAssetBtn();
 
+  // original, edition or reproduction: the AI guesses it from the photo, the person holding the work knows
+  const formSeg = $('formSeg');
+  if (formSeg) formSeg.addEventListener('click', e => {
+    const b = e.target.closest('[data-form]'), f = b && FORMS.find(x => x[0] === b.dataset.form);
+    if (f && f[0] !== d.art_form) reanalyze(rec, f[2], { form: f[0] });
+  });
+
   // condition selector
   const condSeg = $('condSeg');
   if (condSeg) condSeg.addEventListener('click', e => {
@@ -1875,11 +1903,8 @@ function renderResult(rec, { keepScroll = false } = {}) {
     if (e.target.closest('#photoAddBtn')) $('photoAddInput').click();
   });
   $('reanalyzeBtn').addEventListener('click', () => reanalyze(rec, $('feedbackInput').value.trim()));
-  $('resultScroll').querySelectorAll('[data-alt]').forEach(b => b.addEventListener('click', () => {
-    $('resultScroll').querySelectorAll('[data-alt]').forEach(x => { x.disabled = true; });
-    b.classList.add('is-busy');
-    reanalyze(rec, `This item is "${b.dataset.alt}", not "${rec.data.name}". Identify and value it as "${b.dataset.alt}".`, b.dataset.alt);
-  }));
+  $('resultScroll').querySelectorAll('[data-alt]').forEach(b => b.addEventListener('click', () =>
+    reanalyze(rec, `This item is "${b.dataset.alt}", not "${rec.data.name}". Identify and value it as "${b.dataset.alt}".`, { alt: b.dataset.alt })));
 
   const ownInput = $('ownValueInput');
   if (ownInput) ownInput.addEventListener('change', () => {
@@ -2090,11 +2115,17 @@ async function addRecordPhotos(rec, files) {
   renderResult(rec, { keepScroll: true });
   toast(added === 1 ? t('toast_photo_added') : `${added} ${t('toast_photos_added')}`);
 }
-async function reanalyze(rec, feedback, pickedAlt) {
-  if (aiGate()) return;
-  const btn = $('reanalyzeBtn');
-  btn.disabled = true;
-  btn.textContent = t('reanalysing');
+/* What an artwork can be, its label, and what the AI is told when the user picks it. */
+const FORMS = [
+  ['original', 'form_original', 'This is an original work made by the artist. It is not a print, a poster or a copy. Identify and value it as the original.'],
+  ['limited_edition_print', 'form_edition', 'This is a limited edition by the artist, signed or numbered. It is not a poster or a later copy. Identify and value it as that edition.'],
+  ['reproduction', 'form_copy', 'This is a reproduction: a poster, a copy or a later print. It is not an original or a limited edition. Identify and value it as a reproduction.'],
+];
+/* Reads the photos again with what the user said. picked: { form } or { alt } when that was one tap, which can be undone. */
+async function reanalyze(rec, feedback, picked = {}) {
+  if (redoing.has(rec) || aiGate()) return; // one at a time
+  redoing.set(rec, picked);
+  renderResult(rec, { keepScroll: true });
   try {
     const prev = rec.data;
     const prompt = ANALYZE_PROMPT + `
@@ -2115,26 +2146,24 @@ All photos show the same single item from different angles. Correct and refine t
       throw e;
     }
     if (!data.identified) throw new Error('Could not identify from these photos. Try clearer shots or more detail in the feedback.');
-    const before = { data: prev, enriched: rec.enriched, evidence: rec.evidence, customValueUsd: rec.customValueUsd };
-    dropPrices(rec);
+    if (picked.form) Object.assign(data, { kind: 'artwork', art_form: picked.form, artist: data.artist || prev.artist }); // the user's word, whatever the AI answered
+    const before = { data: rec.data, enriched: rec.enriched, evidence: rec.evidence, customValueUsd: rec.customValueUsd };
+    dropLookups(rec);
     rec.data = data;
     rec.reanalyzedAt = Date.now();
     rec.enriched = false;
     rec.evidence = null; // the item may now be something else
     await Promise.race([priceRecord(rec, true), wait(2500)]);
-    persistHistory();
-    renderResult(rec);
-    $('resultScroll').scrollTop = 0;
+    redoing.delete(rec);
+    const show = () => { persistHistory(); renderHistory(); if (currentRecord === rec) { renderResult(rec); $('resultScroll').scrollTop = 0; } enrichRecord(rec); gatherEvidence(rec); };
+    show();
     // picking another identity is one tap, so it can be taken back
-    if (pickedAlt) toast(`${t('alt_changed')} ${data.name}`, { label: t('undo'), run: () => { dropPrices(rec); Object.assign(rec, before); persistHistory(); if (currentRecord === rec) renderResult(rec); renderHistory(); } });
+    if (picked.form || picked.alt) toast(`${t('alt_changed')} ${data.name}`, { label: t('undo'), run: () => { dropLookups(rec); Object.assign(rec, before); show(); } });
     else toast(t('toast_updated'));
-    enrichRecord(rec);
-    gatherEvidence(rec);
   } catch (e) {
+    redoing.delete(rec);
     toast(e.message || 'Re-analysis failed');
-    const b = $('reanalyzeBtn');
-    if (b) { b.disabled = false; b.textContent = t('reanalyse'); }
-    document.querySelectorAll('[data-alt]').forEach(x => { x.disabled = false; x.classList.remove('is-busy'); });
+    if (currentRecord === rec) renderResult(rec, { keepScroll: true });
   }
 }
 
@@ -2259,6 +2288,8 @@ function bindEvents() {
   $('uploadBtn2').addEventListener('click', pickFile);
   $('galleryBtn').addEventListener('click', pickFile);
   $('fileInput').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+  // later than the 400 ms after which notes are saved
+  $('resultScroll').addEventListener('focusout', () => setTimeout(() => { if (redrawLater && currentRecord) refreshResult(currentRecord); }, 500));
 
   // guest mode
   $('skipBtn1').addEventListener('click', enterAsGuest);

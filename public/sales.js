@@ -213,9 +213,10 @@ async function reportedFor(d, most) {
       rows.push({ source, title: work, sub: [kind, house, date && shortMonth(date)].filter(Boolean).join(', '), amountText: price, url });
   }
   if (wp && wp !== 'failed') {
-    // not a sale that the press rows already give
-    const listed = rows.map(r => keyWords(r.title).filter(w => !/^\d+$/.test(w)));
-    const again = x => { const has = keyWords(x.text); return listed.some(ws => ws.length && ws.every(w => has.includes(w))); };
+    // not a sale that the press rows already give: the same work, or the same figure
+    const figure = s => (s.match(/\d[\d,.]*/) || [''])[0];
+    const listed = rows.map(r => [keyWords(r.title).filter(w => !/^\d+$/.test(w)), figure(r.amountText)]);
+    const again = x => { const has = keyWords(x.text); return listed.some(([ws, n]) => n === figure(x.amount) || (ws.length && ws.every(w => has.includes(w)))); };
     const told = wp.sales.filter(x => !again(x) && (!print || /\b(print|edition|lithograph|etching|screen ?print|serigraph|woodblock|poster)s?\b/i.test(x.text)));
     for (const x of told.slice(0, rows.length ? 1 : 2)) rows.push({ source: 'Wikipedia', title: x.text, quote: true, amountText: x.amount, url: wp.url });
   }

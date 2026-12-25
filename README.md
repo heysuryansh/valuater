@@ -34,7 +34,7 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 
 - **At the gallery desk.** Export your inventory or past sales from your gallery software as CSV and import it under **Settings**, **Import price records**. A scan of a work by an artist in that list shows your own figures first. The import reads a sold price before an asking price, never a purchase cost, and converts currencies.
 - **At a fair or a studio.** A scan names the artist only when the work is signed, labelled or named in your note. The result then shows what that artist's works of the same kind sold for, with a link to each lot, and moves the estimate toward those prices.
-- **Original, edition or reproduction?** Prices of originals move the estimate only when the scan is sure what the work is. When it is not, the result says so. Add "original oil on canvas" or "signed edition of 50" to your note and scan again.
+- **Original, edition or reproduction?** A photo rarely settles it, so without clear evidence the scan assumes a reproduction, and shows that under the value. Tap **Original**, **Edition** or **Reproduction** and the work is valued again as that, with an undo. Prices of originals never move the estimate of a reproduction.
 - **For insurance.** Save the result, set your own valuation, and export your assets as CSV.
 - **What it cannot do yet.** The sold lots are from May to November 2026, mostly European and American sales. Indian auction houses do not publish their results as open data, so for many Indian artists you see reported sales, not a full list.
 
