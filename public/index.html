@@ -12,6 +12,7 @@
 <link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
 <link rel="icon" href="favicon-48.png?v=3" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="manifest" href="manifest.webmanifest">
 <meta property="og:title" content="Valuater: what is it worth?">
 <meta property="og:description" content="Scan a collectible, an artwork or any product. Get its value, the range, and the sources behind it.">
 <meta property="og:image" content="https://valuater.vercel.app/og.png">
@@ -57,6 +58,7 @@
         <p class="auth-hint" id="gsiHint" data-i18n="gsi_hint">Sign in with your Google account to continue.</p>
         <button id="skipBtn1" class="btn btn-ghost" type="button" data-i18n="skip_for_now">Skip for now</button>
         <p class="auth-hint" data-i18n="skip_hint">Skipping lets you browse everything; AI scan and chat need sign-in.</p>
+        <button id="authSampleBtn" class="link-btn auth-sample" type="button" data-i18n="sample_card">See a sample result</button>
       </div>
 
       <div id="oauthSetup" class="setup-card" hidden>
@@ -227,6 +229,7 @@
           <span class="muted" data-i18n="total_portfolio">Total value</span>
           <div class="money" id="assetsTotal">—</div>
           <span class="muted" id="assetsCount"></span>
+          <button id="recordAllBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="ins_make">Make insurance record</button>
         </div>
         <div class="card" id="pfChartCard" hidden>
           <div class="pf-chart-head">
@@ -431,6 +434,9 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
       </button>
       <h2 class="result-title" id="resultTitle"></h2>
+      <button id="shareBtn" class="icon-btn" type="button" data-i18n-aria="share" aria-label="Share">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+      </button>
     </header>
     <div class="result-scroll" id="resultScroll"></div>
     <div class="result-bar">

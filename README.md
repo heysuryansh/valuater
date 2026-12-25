@@ -12,21 +12,24 @@ Point your camera at a collectible, an artwork or any product. Valuater names it
 
 | | What you can do | Needs |
 |---|---|---|
-| **Sample result** | Open a complete saved result: identity, value, range, trend, similar items | Nothing |
-| **Scan** | Use the camera or upload a photo, then identify it | Nothing |
+| **Sample results** | Open real saved scans of an art print, a watch, a coin and an old trading card: identity, value, range, trend, similar items. They open from the sign-in screen too | Nothing |
+| **Scan** | Use the camera or upload a photo, then identify it | Google sign-in |
 | **Market evidence** | Under the value, see what backs it: what the artist's works sold for at auction, sales reported in the press, live prices for five card games, and your own price records. Every price names its source and links to it | Nothing |
 | **Explore** | Browse 18 kinds of collectibles on Home: five card games with live market prices, the highest auction prices for paintings, prints, photographs, sculpture, watches, handbags, jewellery and whisky, and AI estimates for sneakers, coins, comics, LEGO and vinyl. Every item shows a price and links to its source. Each kind offers a next step: scan one like it, or ask about it | Nothing |
 | **Price records** | Import a price list or past sales as CSV. Matching rows appear first on a result and can set its value | A CSV file |
 | **Barcode check** | A barcode in the photo is read on your device and checked against open product databases | Nothing extra |
-| **AI chat** | Describe an item or attach a photo and ask about it | Nothing |
+| **AI chat** | Describe an item or attach a photo and ask about it | Google sign-in |
 | **My Assets** | Save scans, group them into collections, set your own valuation, see the total | Nothing |
+| **Insurance record** | Add what you paid, the date and a photo of the receipt to a saved item. Then make a page to print or save as a PDF: photo, value, the prices behind it, your name and address. One item, or a whole collection with its total | A saved item |
+| **Share a result** | Copy a link that opens the result for anyone. The details travel inside the link; the photo and your private notes stay out | A scan |
+| **Install** | Add it to the home screen on Android or iPhone and it opens like an app | Nothing |
 | **Currency and language** | Rupees or dollars, English or Hindi | Nothing |
 
-The sample is a real saved result, not mock data: a photo of *The Starry Night* (public domain) scanned on 17 Dec 2026 with the note "museum-shop poster print, 60 x 90 cm, unframed".
+The samples are real saved results, not mock data. The art print is *The Starry Night* (public domain), scanned on 17 Dec 2026 with the note "museum-shop poster print, 60 x 90 cm, unframed". The other three were scanned on 25 Dec 2026. The AI twice named the wrong version of the baseball card, so it was corrected once with the note "portrait card, he is not wearing a cap", the way an owner would. Their photos are public domain and credited in [public/data/README.md](public/data/README.md#sample-photos).
 
 ## Scan your own items
 
-Open **Scan**, point and capture. The result opens by itself, and **Retake** cancels a scan in progress. There is no key to set up: the site uses a small hosted function that holds one.
+Open **Scan**, point and capture. The result opens by itself, and **Retake** cancels a scan in progress. Sign in with Google first. There is no key to set up: the site uses a small hosted function that holds one.
 
 That shared key has a daily free quota. If scans stop working late in the day, add your own free key from [aistudio.google.com](https://aistudio.google.com/app/apikey) under **Settings**, **Your own Gemini key**.
 
@@ -35,7 +38,7 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 - **At the gallery desk.** Export your inventory or past sales from your gallery software as CSV and import it under **Settings**, **Import price records**. A scan of a work by an artist in that list shows your own figures first. The import reads a sold price before an asking price, never a purchase cost, and converts currencies.
 - **At a fair or a studio.** A scan names the artist only when the work is signed, labelled or named in your note. The result then shows what that artist's works of the same kind sold for, with a link to each lot, and moves the estimate toward those prices.
 - **Original, edition or reproduction?** A photo rarely settles it, so without clear evidence the scan assumes a reproduction, and shows that under the value. Tap **Original**, **Edition** or **Reproduction** and the work is valued again as that, with an undo. Prices of originals never move the estimate of a reproduction.
-- **For insurance.** Save the result, set your own valuation, and export your assets as CSV.
+- **For insurance.** Save the result, set your own valuation, add what you paid and the receipt, then tap **Make insurance record**. It is a record of what you own, not a formal appraisal.
 - **What it cannot do yet.** The sold lots are from May to November 2026, mostly European and American sales. Indian auction houses do not publish their results as open data, so for many Indian artists you see reported sales, not a full list.
 
 ## Where the prices come from

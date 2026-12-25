@@ -71,3 +71,14 @@ Give the price as the page gives it. Leave a field empty when the page does not 
 | The Three Trees | Rembrandt | Public domain | [file page](https://commons.wikimedia.org/wiki/File:The_Three_Trees_by_Rembrandt_Rijksmuseum_Amsterdam_RP-P-OB-444.jpg) |
 
 Cards for Yu-Gi-Oh! show no picture: YGOPRODeck asks that its images are not linked to from other sites.
+
+## Sample photos
+
+The photos in `public/samples`, shown with the saved sample results. Resized; nothing else was changed.
+
+| Sample | Photo | Author | Licence |
+|---|---|---|---|
+| Art print | *The Starry Night*, 1889 | Vincent van Gogh | Public domain |
+| Watch | [Rolex Submariner](https://commons.wikimedia.org/wiki/File:Rolex-Submariner.jpg) | FrankWilliams | Public domain |
+| Coin | [1879-S Morgan dollar](https://commons.wikimedia.org/wiki/File:1879S_Morgan_Dollar_NGC_MS67plus_Obverse.png) | Brandon Grossardt (photo), George T. Morgan (coin) | Public domain |
+| Trading card | [Christy Mathewson, T206, about 1910](https://commons.wikimedia.org/wiki/File:Christy_Mathewson,_New_York_Giants,_ca._1910.jpg) | American Tobacco Company, Library of Congress | Public domain in the United States |

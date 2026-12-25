@@ -125,7 +125,9 @@ const I18N = {
     
     static_account: 'No account. Your history and settings stay in this browser.',
     sample_card: 'See a sample result', sample_card_sub: 'A full result, before you scan',
-    sample_note: 'Sample result. A saved scan of this photo with the note “museum-shop poster print, 60 x 90 cm, unframed”. Values are AI estimates, not appraisals.',
+    sample_note: 'Sample result: a real scan from {date}{note}. Values are estimates, not appraisals.', sample_told: ', after telling the AI “{n}”', sample_print: 'Art print', sample_watch: 'Watch', sample_coin: 'Coin', sample_tcard: 'Trading card',
+    shared_note: 'Shared with you: someone’s scan from {date}. The photo is not included. Values are estimates, not appraisals.', share: 'Share',
+    ins_title: 'For insurance', ins_paid: 'What you paid', ins_when: 'Bought on', ins_receipt: 'Receipt', ins_add: 'Add receipt photo', ins_replace: 'Replace receipt', ins_unread: 'Could not read that image', ins_make: 'Make insurance record',
     tab_home: 'Home', tab_history: 'History', tab_assets: 'Assets', tab_settings: 'Settings',
     overview: 'Your assets', portfolio_value: 'Total value', saved_assets: 'Saved', total_scans: 'Scans',
     scan_card: 'Scan', scan_card_sub: 'Identify with your camera', chat_card: 'Ask about an item', chat_card_sub: 'Describe it or attach a photo',
@@ -379,7 +381,9 @@ const I18N = {
     scan_hero_sub: 'या फोटो अपलोड करें',
     sample_card: 'नमूना परिणाम देखें',
     sample_card_sub: 'स्कैन से पहले पूरा परिणाम',
-    sample_note: 'नमूना परिणाम। इस फोटो का सहेजा हुआ स्कैन, नोट के साथ: “museum-shop poster print, 60 x 90 cm, unframed”। मूल्य एआई अनुमान हैं, मूल्यांकन नहीं।',
+    sample_note: 'नमूना परिणाम: {date} का असली स्कैन{note}। मूल्य अनुमान हैं, आधिकारिक मूल्यांकन नहीं।', sample_told: ', AI को यह बताने के बाद: “{n}”', sample_print: 'आर्ट प्रिंट', sample_watch: 'घड़ी', sample_coin: 'सिक्का', sample_tcard: 'ट्रेडिंग कार्ड',
+    shared_note: 'आपके साथ साझा किया गया: किसी का {date} का स्कैन। फ़ोटो शामिल नहीं है। मूल्य अनुमान हैं, आधिकारिक मूल्यांकन नहीं।', share: 'साझा करें',
+    ins_title: 'बीमा के लिए', ins_paid: 'आपने कितना दिया', ins_when: 'कब खरीदा', ins_receipt: 'रसीद', ins_add: 'रसीद की फ़ोटो जोड़ें', ins_replace: 'रसीद बदलें', ins_unread: 'वह तस्वीर पढ़ी नहीं जा सकी', ins_make: 'बीमा रिकॉर्ड बनाएँ',
     search_assets_ph: 'संपत्ति खोजें…',
     assets_empty_pf: 'यहाँ कोई स्कैन सहेजें, या दूसरे संग्रह से संपत्ति यहाँ लाएँ।',
     clear_title: 'स्कैन इतिहास साफ़ करें?',
@@ -418,6 +422,7 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   const sel = $('langSelect');
   if (sel) sel.value = settings.lang;
   if (user) updateWelcome();
@@ -765,12 +770,16 @@ function enterAsGuest() {
   enterApp();
   toast(t('toast_guest'));
 }
-/* A saved, real result so the full report can be seen without a key. */
-function openSample() {
-  const s = window.VALUATER_SAMPLE;
-  if (!s) { loadScript('sample.js').then(openSample, () => toast(t('err_offline_sample'))); return; }
-  openResult({ id: 'sample', ts: s.ts, thumb: s.thumb, img: s.img, photos: [], verified: null, data: s.data,
-    notes: '', fields: [], asset: false, customValueUsd: null, enriched: true, sample: true });
+/* Saved, real results, so the full report can be seen before signing in. sample.js holds them; the photos are files beside it. */
+function openSample(id) {
+  const all = window.VALUATER_SAMPLES;
+  if (!all) { loadScript('sample.js').then(() => openSample(id), () => toast(t('err_offline_sample'))); return; }
+  const s = all.find(x => x.id === id) || all[0], img = `samples/${s.id}.jpg${ASSET_V}`;
+  const rec = { ...s, thumb: img, img, notes: '', fields: [], enriched: true, sample: s.id, readOnly: true };
+  if ($('resultView').hidden) return openResult(rec);
+  currentRecord = rec; // already on a sample: swap it in place
+  renderResult(rec);
+  $('resultScroll').scrollTop = 0;
 }
 /* Gate for AI features. Returns true when the caller should stop. */
 function aiGate() {
@@ -1392,13 +1401,14 @@ function updateAssetBtn() {
   const rec = currentRecord;
   if (!rec) return;
   const save = $('saveAssetBtn'), next = $('scanAnotherBtn');
-  save.hidden = !!rec.sample;
+  save.hidden = !!rec.readOnly;
+  $('shareBtn').hidden = !!rec.readOnly;
   save.classList.toggle('saved', !!rec.asset);
   save.classList.toggle('btn-primary', !rec.asset);
   save.setAttribute('aria-pressed', String(!!rec.asset));
   $('saveAssetLabel').textContent = rec.asset ? t('in_assets') : t('save_to_assets');
-  next.textContent = rec.sample ? t('scan_own') : t('scan_another');
-  next.className = 'btn ' + (rec.sample ? 'btn-primary btn-wide' : 'btn-ghost');
+  next.textContent = rec.readOnly ? t('scan_own') : t('scan_another');
+  next.className = 'btn ' + (rec.readOnly ? 'btn-primary btn-wide' : 'btn-ghost');
 }
 /* Remove records from history now; the toast offers to put them back where they were. */
 function removeRecords(ids, message) {
@@ -1632,7 +1642,7 @@ function leaveResult(then) {
   if (window.history.state && window.history.state.pl === 'result') window.history.back();
   else closeResult();
 }
-window.addEventListener('popstate', () => { if (!$('resultView').hidden) closeResult(); });
+window.addEventListener('popstate', () => { const r = $('recordView'); if (r) r.done(); else if (!$('resultView').hidden) closeResult(); });
 
 function trendSeries(d, range) {
   const yearly = (d.value_trend_10yr && d.value_trend_10yr.length ? d.value_trend_10yr : (d.value_trend_5yr || []))
@@ -1716,11 +1726,13 @@ function renderResult(rec, { keepScroll = false } = {}) {
   const sentence = str => String(str).charAt(0).toUpperCase() + String(str).slice(1);
 
   $('resultScroll').innerHTML = `
-    ${rec.sample ? `<p class="sample-note r-full">${esc(t('sample_note'))}</p>` : ''}
+    ${rec.sample ? `<div class="sample-note r-full"><p>${esc(t('sample_note').replace('{date}', fmtDate(rec.ts)).replace('{note}', rec.note ? t('sample_told').replace('{n}', rec.note) : ''))}</p>
+      <div class="cat-chips" role="radiogroup" aria-label="${esc(t('sample_card'))}">${window.VALUATER_SAMPLES.map(x => `<button class="cat-chip" type="button" data-sample="${x.id}" role="radio" aria-checked="${x.id === rec.sample}">${t('sample_' + x.id)}</button>`).join('')}</div></div>` : ''}
+    ${rec.shared ? `<p class="sample-note r-full">${esc(t('shared_note').replace('{date}', fmtDate(rec.ts)))}</p>` : ''}
     <div class="r-col">
     <div class="card value-card${redo ? ' is-busy' : ''}">
       <div class="answer">
-        <img class="answer-thumb" src="${rec.thumb}" alt="Scanned photo">
+        ${rec.thumb ? `<img class="answer-thumb" src="${rec.thumb}" alt="Scanned photo">` : `<span class="answer-thumb no-photo" aria-hidden="true">${esc((d.name || '?')[0])}</span>`}
         <div class="answer-body">
           <div class="val-label"><span>${redo ? t('reanalysing') : headVal != null ? headLabel : t('no_estimate')}</span></div>
           ${headVal != null ? `<div class="money">${rec.customValueUsd != null || (d.ai && d.ai.from) ? fmtMoney(headVal) : fmtEst(headVal)}</div>` : ''}
@@ -1731,7 +1743,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
           ${rec.customValueUsd == null && priceBasis(rec) ? `<div class="value-basis">${priceBasis(rec)}</div>` : ''}
         </div>
       </div>
-      ${evKind(d) === 'artwork' && !rec.sample ? `
+      ${evKind(d) === 'artwork' && !rec.readOnly ? `
       <div class="cond-row">
         <span class="cond-label" id="formLabel">${t('form_label')}</span>
         <div class="segmented" id="formSeg" role="radiogroup" aria-labelledby="formLabel">
@@ -1806,8 +1818,8 @@ function renderResult(rec, { keepScroll = false } = {}) {
       ${(d.alternates && d.alternates.length) ? `
         <div style="margin-top:12px">
           <h3 style="margin-bottom:8px">${t('could_also_be')}</h3>
-          <div class="chip-row">${d.alternates.map(a => rec.sample ? `<span class="chip">${esc(a.name)}</span>` : `<button class="chip chip-btn${redo && redo.alt === a.name ? ' is-busy' : ''}" type="button" data-alt="${esc(a.name)}"${redo ? ' disabled' : ''}>${esc(a.name)}</button>`).join('')}</div>
-          ${rec.sample ? '' : `<p class="alt-hint">${t('alt_hint')}</p>`}
+          <div class="chip-row">${d.alternates.map(a => rec.readOnly ? `<span class="chip">${esc(a.name)}</span>` : `<button class="chip chip-btn${redo && redo.alt === a.name ? ' is-busy' : ''}" type="button" data-alt="${esc(a.name)}"${redo ? ' disabled' : ''}>${esc(a.name)}</button>`).join('')}</div>
+          ${rec.readOnly ? '' : `<p class="alt-hint">${t('alt_hint')}</p>`}
         </div>` : ''}
     </div>
 
@@ -1826,6 +1838,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
     </div>` : '';
     })()}
 
+    ${rec.readOnly ? '' : `
     <div class="card">
       <h3>${t('photos_corrections')}</h3>
       <div class="photo-strip" id="photoStrip">
@@ -1860,6 +1873,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
         ${t('add_field')}
       </button>
     </div>
+    ${rec.asset ? insuranceCard(rec) : ''}`}
 
     </div>
 
@@ -1911,6 +1925,11 @@ function renderResult(rec, { keepScroll = false } = {}) {
   });
 
   // photos + re-analyse
+  if (!rec.readOnly) bindOwnerCards(rec);
+  if (keepScroll) $('resultScroll').scrollTop = scroll;
+}
+/* The cards only an owner sees: photos and corrections, notes, insurance. */
+function bindOwnerCards(rec) {
   $('photoStrip').addEventListener('click', e => {
     const rm = e.target.closest('[data-rmphoto]');
     if (rm) {
@@ -1953,7 +1972,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
     persistHistory();
   }, 400));
 
-  if (keepScroll) $('resultScroll').scrollTop = scroll;
+  if (rec.asset) bindInsuranceCard(rec);
 }
 
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
@@ -2346,7 +2365,7 @@ function bindEvents() {
     const rec = open && historyItems.find(x => x.id === open.dataset.open);
     if (rec) openResult(rec);
   });
-  $('scanAnotherBtn').addEventListener('click', () => leaveResult(() => showView('scanView')));
+  $('scanAnotherBtn').addEventListener('click', () => leaveResult(() => (user ? showView('scanView') : toast(t('sign_in_ai')))));
   $('newChatBtn').addEventListener('click', () => {
     const old = chatMsgs;
     chatMsgs = []; persistChat(); renderChat();
@@ -2438,6 +2457,10 @@ function bindEvents() {
   });
 
   // result: extra photos picker
+  document.addEventListener('click', e => { const b = e.target.closest('[data-sample]'); if (b) openSample(b.dataset.sample); });
+  $('authSampleBtn').addEventListener('click', () => openSample());
+  $('shareBtn').addEventListener('click', () => { const rec = currentRecord; loadScript('share.js').then(() => shareResult(rec), () => toast(t('err_offline_sample'))); });
+  $('recordAllBtn').addEventListener('click', () => openRecord());
   $('photoAddInput').addEventListener('change', e => {
     if (currentRecord && e.target.files.length) addRecordPhotos(currentRecord, e.target.files);
     e.target.value = '';
@@ -2500,7 +2523,7 @@ function bindEvents() {
   loadPriceRecords(); updateRecordsRow();
   $('exportCsvBtn').addEventListener('click', () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Collection', 'In assets', 'Estimate (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];
+    const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Collection', 'In assets', 'Estimate (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Paid', 'Paid currency', 'Bought on', 'Notes']];
     historyItems.forEach(r => {
       const d = r.data, dv = displayValueUsd(r);
       rows.push([
@@ -2509,7 +2532,7 @@ function bindEvents() {
         r.asset ? 'yes' : 'no',
         d.est_value_usd ?? '', r.customValueUsd != null ? Math.round(r.customValueUsd) : '',
         dv != null ? Math.round(settings.currency === 'INR' ? dv * fx.rate : dv) : '',
-        d.condition_estimate ?? '', new Date(r.ts).toISOString().slice(0, 10), r.notes,
+        d.condition_estimate ?? '', new Date(r.ts).toISOString().slice(0, 10), r.paid ? r.paid.amount : '', r.paid ? r.paid.cur : '', r.paidOn, r.notes,
       ]);
     });
     const csv = '\ufeff' + rows.map(row => row.map(cell).join(',')).join('\n');
@@ -2568,9 +2591,50 @@ async function init() {
   if (GATED && user && user.guest && !user.chose) user = null; // made a guest before the choice existed: ask once
   if (!user && !GATED) { user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' }; save(LS.user, user); }
   if (user) enterApp(); else showAuth();
+  openShared();
+}
+/* A shared result travels inside the link, after #s=. The part after # is never sent to a server. */
+function openShared() {
+  if (location.hash.startsWith('#s=')) loadScript('share.js').then(() => readShared(location.hash.slice(3)), () => toast(t('err_offline_sample')));
+}
+window.addEventListener('hashchange', openShared);
+/* The insurance record: what the owner paid, a receipt, and the page made from them (record.js). */
+const openRecord = rec => loadScript('record.js').then(() => showRecord(rec), () => toast(t('err_offline_sample')));
+const moneyIn = (amount, cur) => new Intl.NumberFormat(cur === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: cur, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(amount);
+function insuranceCard(rec) {
+  const paid = rec.paid || {}, cur = paid.cur || settings.currency;
+  return `<div class="card" id="insCard">
+      <h3>${t('ins_title')}</h3>
+      <div class="ins-row">
+        <label class="field"><span>${t('ins_paid')} (${cur})</span><input id="paidInput" inputmode="decimal" autocomplete="off" value="${paid.amount != null ? paid.amount : ''}"></label>
+        <label class="field"><span>${t('ins_when')}</span><input id="paidDate" type="date" value="${esc(rec.paidOn || '')}"></label>
+      </div>
+      <div class="ins-receipt">
+        ${rec.receipt ? `<span class="p-item"><img src="${rec.receipt}" alt="${esc(t('ins_receipt'))}"><button id="receiptDel" type="button" aria-label="${esc(t('remove'))}">✕</button></span>` : ''}
+        <button id="receiptBtn" class="btn btn-ghost btn-sm" type="button">${t(rec.receipt ? 'ins_replace' : 'ins_add')}</button>
+        <input id="receiptInput" type="file" accept="image/*" hidden>
+      </div>
+      <button id="recordBtn" class="btn btn-ghost btn-sm" type="button">${t('ins_make')}</button>
+    </div>`;
+}
+function bindInsuranceCard(rec) {
+  $('paidInput').addEventListener('change', e => {
+    const v = parseFloat(e.target.value.replace(/[^\d.]/g, ''));
+    rec.paid = v >= 0 ? { amount: v, cur: (rec.paid && rec.paid.cur) || settings.currency } : null;
+    e.target.value = rec.paid ? v : '';
+    persistHistory();
+  });
+  $('paidDate').addEventListener('change', e => { rec.paidOn = e.target.value; persistHistory(); });
+  $('receiptBtn').addEventListener('click', () => $('receiptInput').click());
+  $('receiptInput').addEventListener('change', async e => {
+    try { rec.receipt = await fileToScaled(e.target.files[0], 1400, 0.8); } catch { return toast(t('ins_unread')); }
+    persistHistory(); renderResult(rec, { keepScroll: true });
+  });
+  if (rec.receipt) $('receiptDel').addEventListener('click', () => { rec.receipt = null; persistHistory(); renderResult(rec, { keepScroll: true }); });
+  $('recordBtn').addEventListener('click', () => openRecord(rec));
 }
 document.addEventListener('DOMContentLoaded', init);
 // Once the page is up and the browser is idle, fetch the chart library so the first result opens with its chart ready.
 window.addEventListener('load', () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => loadScript('chart.umd.js').catch(() => {}), { timeout: 4000 }));
 // The sample is fetched as soon as a finger or pointer lands on its row.
-document.addEventListener('pointerdown', e => { if (e.target.closest('#openSampleBtn')) loadScript('sample.js').catch(() => {}); }, { passive: true });
+document.addEventListener('pointerdown', e => { if (e.target.closest('#openSampleBtn, #authSampleBtn')) loadScript('sample.js').catch(() => {}); }, { passive: true });
