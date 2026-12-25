@@ -2,7 +2,7 @@
 
 <a href="https://valuater.vercel.app/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.png"><img src="docs/banner.png" alt="Valuater: scan an item and see what it is worth"></picture></a>
 
-**[Try it now →](https://valuater.vercel.app/)** Opens in your browser, on a phone or a computer. Nothing to install and no account.
+**[Try it now →](https://valuater.vercel.app/)** Opens in your browser, on a phone or a computer. Nothing to install. Browse freely, and sign in with Google to scan.
 
 The same app is also at [heysuryansh.github.io/valuater](https://heysuryansh.github.io/valuater/). Scans are stored per address, so history saved on one does not appear on the other.
 
@@ -88,12 +88,12 @@ The sale price of each lot was hidden, the estimate made, and the two compared. 
 - **Camera first.** Scan is the one yellow action on Home and the centre tab. The camera opens on entry once you have allowed it, and a capture goes straight to the answer.
 - **Value first.** A result opens on the value and its range, next to the photo. Save and Scan another stay pinned at the bottom.
 - **Undo, not confirm.** Deleting a scan takes one tap and can be undone for six seconds.
-- **A result before a sign-up.** The sample scan shows the whole report with no key and no account, so you know what you get before you set anything up.
+- **A result before a sign-in.** Skip the sign-in and you can still browse everything. The sample scan shows the whole report, so you know what you get before you sign in. AI scan and chat need Google Sign-In.
 - **Say that it is an estimate, and show the evidence.** Where a public source or your own records hold a price, the result lists it with the source's name, says how it moved the estimate and what the AI said on its own. It says plainly when nothing matched.
 - **Never change a saved value on its own.** A scan you saved earlier keeps its estimate. When new prices match it, a button offers to update it.
 - **Verify what can be verified.** A barcode is read on the device and matched against open product databases, and the match is shown as verified. Everything else is marked as the model's best reading, with a confidence figure.
 - **Fast answer first, detail after.** Identity and value arrive first. The price trend and similar items load after the result is already on screen.
-- **Your collection stays with you.** Scans and collections live in your browser. There is no account, and the only server is a function that passes a scan to Gemini without storing it.
+- **Your collection stays with you.** Scans and collections live in your browser, signed in or not. No server keeps an account of you, and the only server is a function that passes a scan to Gemini without storing it.
 
 ## What leaves your browser
 
