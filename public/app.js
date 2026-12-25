@@ -1162,10 +1162,9 @@ const isModelGone = (status, detail) =>
    legacy generateContent endpoint if the Interactions endpoint is missing.
    parts: array of {type:'text', text} | {type:'image', mime_type, data}.
    Returns the model's raw output text. */
-/* Single request path: serverless proxy first (key stays server-side),
-   direct call with the local key only when the proxy is not deployed. */
+/* A visitor's own key goes straight to Google. Without one, the serverless proxy adds the shared key. */
 async function aiFetch(path, body, apiKey) {
-  if (CONFIG.USE_PROXY && !proxyDead) {
+  if (!apiKey && CONFIG.USE_PROXY && !proxyDead) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 25000); // never hang the UI
     try {
