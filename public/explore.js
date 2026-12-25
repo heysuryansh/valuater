@@ -1,18 +1,18 @@
 /* Valuater: Explore, the row of categories on Home. Loaded after Home has painted.
    Uses market.js (mkJson, pokemonRow, evMonth) and app.js (t, esc, load, save, fmtShort, settings, fx, showView). */
 Object.assign(I18N.en, {
-  ex_updated: 'Updated', ex_ill: 'Illustration', ex_est: 'AI estimate', ex_ask: 'Ask about {c}', ex_ask_q: 'I am looking at {c}. What should I check before buying or selling?',
+  ex_updated: 'Updated', ex_ill: 'Illustration', ex_artist: 'Artist', ex_creator: 'Creator', ex_same: 'Same artist', ex_brand: 'Same brand', ex_est: 'AI estimate', ex_ask: 'Ask about {c}', ex_ask_q: 'I am looking at {c}. What should I check before buying or selling?',
   ex_failed: 'These prices did not load.', ex_offline: 'You are offline. These prices need a connection.', ex_retry: 'Try again', ex_credits: 'Picture credits',
   ex_note_live: 'Market prices from {s}. Tap a card for its source.', ex_note_sold: 'The highest prices paid at auction in this period. Tap one for its lot page. Data: {src}.',
-  ex_note_est: 'AI estimates by {by} for the condition shown, not sale prices. Tap one to compare with sold listings on eBay.', ex_note_ill: 'Pictures marked Illustration show the model or the work, not the item sold. {credits}.',
+  ex_note_est: 'AI estimates by {by} for the condition shown, not sale prices. Tap one to compare with sold listings on eBay.', ex_note_ill: 'No picture here shows the exact item priced; the label on each says what it does show. {credits}.',
   ex_pokemon: 'Pokémon', ex_magic: 'Magic', ex_yugioh: 'Yu-Gi-Oh!', ex_lorcana: 'Lorcana', ex_onepiece: 'One Piece', ex_paintings: 'Paintings', ex_prints: 'Prints', ex_photographs: 'Photographs', ex_sculpture: 'Sculpture',
   ex_watches: 'Watches', ex_handbags: 'Handbags', ex_jewellery: 'Jewellery', ex_whisky: 'Whisky', ex_sneakers: 'Sneakers', ex_coins: 'Coins', ex_comics: 'Comics', ex_lego: 'LEGO', ex_vinyl: 'Vinyl records',
 });
 Object.assign(I18N.hi, {
-  ex_updated: 'अपडेट', ex_ill: 'उदाहरण चित्र', ex_est: 'AI अनुमान', ex_ask: '{c} के बारे में पूछें', ex_ask_q: 'मैं {c} देख रहा हूँ। खरीदने या बेचने से पहले क्या जाँचना चाहिए?',
+  ex_updated: 'अपडेट', ex_ill: 'उदाहरण चित्र', ex_artist: 'कलाकार', ex_creator: 'रचयिता', ex_same: 'वही कलाकार', ex_brand: 'वही ब्रांड', ex_est: 'AI अनुमान', ex_ask: '{c} के बारे में पूछें', ex_ask_q: 'मैं {c} देख रहा हूँ। खरीदने या बेचने से पहले क्या जाँचना चाहिए?',
   ex_failed: 'ये मूल्य लोड नहीं हुए।', ex_offline: 'आप ऑफ़लाइन हैं। इन मूल्यों के लिए कनेक्शन चाहिए।', ex_retry: 'फिर कोशिश करें', ex_credits: 'चित्रों का श्रेय',
   ex_note_live: '{s} से बाज़ार मूल्य। स्रोत के लिए कार्ड पर टैप करें।', ex_note_sold: 'इस अवधि में नीलामी में मिले सबसे ऊँचे मूल्य। लॉट का पेज देखने के लिए टैप करें। डेटा: {src}।',
-  ex_note_est: '{by} के AI अनुमान, दिखाई गई हालत के लिए। ये बिक्री मूल्य नहीं हैं। eBay पर बिकी चीज़ों से मिलाने के लिए टैप करें।', ex_note_ill: '"उदाहरण चित्र" वाले चित्र मॉडल या कृति के हैं, बिकी हुई चीज़ के नहीं। {credits}।',
+  ex_note_est: '{by} के AI अनुमान, दिखाई गई हालत के लिए। ये बिक्री मूल्य नहीं हैं। eBay पर बिकी चीज़ों से मिलाने के लिए टैप करें।', ex_note_ill: 'कोई भी चित्र उसी चीज़ का नहीं है जिसका मूल्य दिया है। हर चित्र पर लिखा है कि वह क्या दिखाता है। {credits}।',
   ex_pokemon: 'पोकेमॉन', ex_magic: 'मैजिक', ex_yugioh: 'यू-गी-ओह!', ex_lorcana: 'लोरकाना', ex_onepiece: 'वन पीस', ex_paintings: 'चित्रकला', ex_prints: 'प्रिंट', ex_photographs: 'फ़ोटोग्राफ़', ex_sculpture: 'मूर्तिकला',
   ex_watches: 'घड़ियाँ', ex_handbags: 'हैंडबैग', ex_jewellery: 'आभूषण', ex_whisky: 'व्हिस्की', ex_sneakers: 'स्नीकर', ex_coins: 'सिक्के', ex_comics: 'कॉमिक्स', ex_lego: 'LEGO', ex_vinyl: 'विनाइल रिकॉर्ड',
 });
@@ -69,24 +69,29 @@ function exStatic() {
 /* Some houses print a lot title in capitals. Shown in ordinary case; the lot page keeps the house's own. */
 const exCase = s => /[a-z]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s("'-])([a-z\u00e0-\u00ff])/g, (m, a, b) => a + b.toUpperCase());
 const EX_FIND = { vinyl: ' vinyl LP', comics: ' comic', coins: ' coin' }; // added to the sold-listings search
+/* What a picture shows, by its k in explore.json. Without one it is the work or the model itself. */
+const EX_SHOWS = { a: 'ex_artist', c: 'ex_creator', m: 'ex_same', b: 'ex_brand' };
+const exPic = (more, name) => { const p = (more.pictures || {})[name]; return p ? { img: p.img, alt: name, pos: p.pos, tag: EX_SHOWS[p.k] || 'ex_ill' } : {}; };
+/* The picture for a lot: the work or model named in its title, else the next picture kept for its maker. */
 function exSold(kind, { top, more }) {
-  const pics = more.pictures || {}, keys = Object.entries(more.lot_pictures || {});
+  const keys = Object.entries(more.lot_pictures || {}), makers = more.maker_pictures || {}, turn = {};
   return ((top && top.kinds[kind]) || []).map(r => {
     const [maker, title, , , , , , cur, price, , , date, house, url] = r, rate = cur === 'USD' ? 1 : top._.fx[cur];
-    const pic = pics[(keys.find(([k]) => title.includes(k)) || [])[1]];
-    return { name: exCase(title), sub: `${house}, ${evMonth(date, true)}`, usd: price / rate, url, label: maker, img: pic && pic.img, ill: !!pic };
+    let pic = (keys.find(([k]) => title.includes(k)) || [])[1];
+    if (!pic && makers[maker]) { turn[maker] = turn[maker] || 0; pic = makers[maker][turn[maker]++ % makers[maker].length]; }
+    return { name: exCase(title), sub: `${house}, ${evMonth(date, true)}`, usd: price / rate, url, label: maker, ...exPic(more, pic) };
   }).filter(it => it.usd > 0);
 }
 function exEst(id, { more }) {
-  const pics = more.pictures || {};
   return (((more.estimates || {}).kinds || {})[id] || []).map(([name, detail, cond, usd, pic]) => ({
-    name, sub: cond, usd, label: detail.split(',')[0], est: true, img: pics[pic] && pics[pic].img, ill: !!pics[pic],
+    name, sub: cond, usd, label: detail.split(',')[0], est: true, ...exPic(more, pic),
     url: 'https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + enc(name + (EX_FIND[id] || '')),
   }));
 }
 function exCardHtml(it, cards) {
-  const media = it.img
-    ? `<div class="sim-img" style="background-image:url(&quot;${esc(it.img)}&quot;)">${it.ill ? `<span class="ex-tag">${t('ex_ill')}</span>` : ''}</div>`
+  const media = it.tag
+    ? `<div class="sim-img"><img src="${esc(it.img)}" alt="${esc(it.alt)}" data-label="${esc(it.label || it.name)}" loading="lazy" decoding="async"${it.pos ? ` style="object-position:${esc(it.pos)}"` : ''}${it.tag === 'ex_artist' || it.tag === 'ex_creator' ? ' class="ex-face"' : ''}><span class="ex-tag">${t(it.tag)}</span></div>`
+    : it.img ? `<div class="sim-img" style="background-image:url(&quot;${esc(it.img)}&quot;)"></div>`
     : `<div class="sim-img ex-label"><span>${esc(it.label || it.name)}</span></div>`;
   return `<a class="sim-card mk-card${cards ? '' : ' ex-item'}" href="${esc(it.url)}" target="_blank" rel="noopener">${media}
     <div class="sim-body"><strong>${esc(it.name)}</strong><span class="sim-brand">${esc(it.sub || '')}</span>
@@ -106,7 +111,7 @@ function exPaint(cat, items, info = {}) {
   $('exNote').innerHTML = !items ? '' : (cat.src ? t('ex_note_live').replace('{s}', esc(cat.src))
     : cat.sold ? t('ex_note_sold').replace('{src}', link('PandorLabs', 'https://huggingface.co/datasets/pandorlabs/art-auction-results') + ', ' + link('CC BY-NC-ND 4.0', 'https://creativecommons.org/licenses/by-nc-nd/4.0/'))
     : t('ex_note_est').replace('{by}', esc(info.by)))
-    + (items.some(it => it.ill) ? ' ' + t('ex_note_ill').replace('{credits}', link(t('ex_credits'), 'https://github.com/heysuryansh/valuater/blob/main/public/data/README.md#pictures')) : '');
+    + (items.some(it => it.tag) ? ' ' + t('ex_note_ill').replace('{credits}', link(t('ex_credits'), 'https://github.com/heysuryansh/valuater/blob/main/public/data/README.md#pictures')) : '');
   $('exAskBtn').textContent = t('ex_ask').replace('{c}', name);
 }
 async function exShow() {
@@ -160,3 +165,12 @@ document.addEventListener('click', e => {
     box.focus();
   }
 });
+/* A picture that does not load is asked for once more, then gives way to a card with the maker's name. */
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (!img.matches || !img.matches('#exRow img')) return;
+  if (!img.dataset.again) { img.dataset.again = 1; return void setTimeout(() => { img.src = img.src; }, 1500); }
+  const box = img.parentElement;
+  box.classList.add('ex-label');
+  box.innerHTML = `<span>${esc(img.dataset.label)}</span>`;
+}, true);
