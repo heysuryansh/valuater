@@ -1,5 +1,6 @@
 /* Market evidence: named public sources, and the user's own price records, behind an estimate.
-   Loaded before app.js; everything here runs later and uses app.js helpers ($, esc, t, fmtMoney, fx, load, save). */
+   Loaded before app.js; everything here runs later and uses app.js helpers ($, esc, t, fmtMoney, fx, load, save).
+   The sold lots and the artist lookups are in sales.js, which loads on the first scan that needs them. */
 const MK = { cards: 'pl_mk_cards', records: 'pl_records', eur: 'pl_eur' };
 const MK_TTL = 12 * 60 * 60 * 1000;
 const enc = encodeURIComponent;
@@ -93,41 +94,40 @@ async function yugiohRows(d) {
       url: 'https://ygoprodeck.com/card/?search=' + c.id, img: null, comparable: false } : null;
   }).filter(Boolean);
 }
-const CARD_SOURCES = { pokemon: ['TCGdex', pokemonRows], magic: ['Scryfall', magicRows], yugioh: ['YGOPRODeck', yugiohRows] };
-
-/* ---------- art: the artist's public record ---------- */
-const ARTIST_RE = /artist|painter|sculptor|printmaker|photographer|illustrator|draughts|ceramic/i;
-async function wikidataArtRows(d) {
-  const s = await mkJson('https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&language=en&type=item&limit=6&search=' + enc(d.artist));
-  const hit = ((s && s.search) || []).find(x => ARTIST_RE.test(x.description || ''));
-  if (!hit) return [];
-  const sparql = q => mkJson('https://query.wikidata.org/sparql?format=json&query=' + enc(q), 12000);
-  const [sales, counts] = await Promise.all([
-    sparql(`SELECT ?w ?wLabel ?price ?unitLabel ?date WHERE { ?w wdt:P170 wd:${hit.id} . ?w p:P2284 ?st . ?st ps:P2284 ?price . OPTIONAL { ?st pq:P585 ?date } OPTIONAL { ?st psv:P2284 ?v . ?v wikibase:quantityUnit ?unit } SERVICE wikibase:label { bd:serviceParam wikibase:language "en" } } ORDER BY DESC(?date) LIMIT 4`).catch(() => null),
-    sparql(`SELECT (COUNT(DISTINCT ?w) AS ?works) (COUNT(DISTINCT ?col) AS ?cols) WHERE { ?w wdt:P170 wd:${hit.id} . OPTIONAL { ?w wdt:P195 ?col } }`).catch(() => null),
-  ]);
-  const cb = counts && counts.results.bindings[0];
-  const rows = [{
-    source: 'Wikidata', title: hit.label, url: 'https://www.wikidata.org/wiki/' + hit.id, img: null, usd: null, comparable: false,
-    sub: [hit.description, cb && +cb.works.value ? `${cb.works.value} works on record, ${cb.cols.value} public collections` : ''].filter(Boolean).join(' · '),
-  }];
-  for (const b of (sales ? sales.results.bindings : [])) {
-    const amount = parseFloat(b.price.value), unit = b.unitLabel ? b.unitLabel.value : '';
-    const year = b.date ? b.date.value.slice(0, 4) : '';
-    const isUsd = /united states dollar/i.test(unit);
-    rows.push({
-      source: 'Wikidata', title: b.wLabel.value, url: b.w.value, img: null, comparable: false,
-      usd: isUsd ? amount : null, amountText: isUsd ? '' : `${new Intl.NumberFormat('en').format(amount)} ${unit}`.trim(),
-      sub: ['Recorded sale of another work', year, isUsd && year ? 'price at the time' : ''].filter(Boolean).join(' · '),
-    });
-  }
-  return rows;
+async function lorcanaRows(d) {
+  const asked = String(d.card_name || d.name).replace(/\s+[-–]\s+/, ' ');
+  const j = await mkJson('https://api.lorcast.com/v0/cards/search?unique=prints&q=' + enc(asked));
+  const full = c => [c.name, c.version].filter(Boolean).join(' ');
+  let cards = ((j && j.results) || []).filter(c => c.prices && (c.prices.usd || c.prices.usd_foil));
+  const same = cards.filter(c => mkWords(full(c)).join(' ') === mkWords(asked).join(' '));
+  if (same.length) cards = same;
+  const want = mkNum(d.card_number), inSet = inSetName(cards, d.card_set, c => c.set && c.set.name);
+  if (inSet.length) cards = inSet;
+  const byNum = want ? cards.filter(c => mkNum(c.collector_number) === want) : [];
+  if (byNum.length) cards = byNum;
+  const exact = cards.length === 1 && !!(byNum.length || inSet.length); // a lone result in another set is not this card
+  return cards.slice(0, 3).map(c => ({
+    source: 'Lorcast', title: full(c), sub: [c.set && c.set.name, '#' + c.collector_number, c.prices.usd ? '' : 'foil', 'TCGplayer market'].filter(Boolean).join(' · '),
+    usd: parseFloat(c.prices.usd || c.prices.usd_foil), url: c.tcgplayer_id ? 'https://www.tcgplayer.com/product/' + c.tcgplayer_id : 'https://lorcast.com',
+    img: (c.image_uris && c.image_uris.digital && c.image_uris.digital.small) || null, comparable: exact,
+  }));
 }
-const artLinks = artist => [
-  ['Christie\'s sold lots', 'https://www.christies.com/en/search?entry=' + enc(artist) + '&page=1&sortby=relevance&tab=sold_lots'],
-  ['Artsy', 'https://www.artsy.net/search?term=' + enc(artist)],
-  ['Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + enc(artist)],
-];
+/* One Piece cards print their full id ("OP01-001"), so the lookup is exact. */
+async function onePieceRows(d) {
+  const id = (String(d.card_number || '').toUpperCase().match(/[A-Z]{1,4}\d{0,2}-\d{3}/) || [])[0];
+  if (!id) return [];
+  const list = await mkJson(`https://optcgapi.com/api/${/^ST/.test(id) ? 'decks' : /^P-/.test(id) ? 'promos' : 'sets'}/card/${id}/`);
+  const cards = (Array.isArray(list) ? list : []).filter(c => c.market_price > 0);
+  return cards.slice(0, 3).map(c => ({
+    source: 'OPTCG API', title: c.card_name, sub: [c.set_name, id, 'TCGplayer market'].filter(Boolean).join(' · '),
+    usd: +c.market_price, url: 'https://optcgapi.com', img: c.card_image || null, comparable: cards.length === 1,
+  }));
+}
+const CARD_SOURCES = {
+  pokemon: ['TCGdex', pokemonRows], magic: ['Scryfall', magicRows], yugioh: ['YGOPRODeck', yugiohRows],
+  lorcana: ['Lorcast', lorcanaRows], onepiece: ['OPTCG API', onePieceRows],
+};
+const cardGame = d => { const g = String(d.card_game || '').toLowerCase().replace(/[^a-zé]/g, ''); return ({ pokémon: 'pokemon', mtg: 'magic', magicthegathering: 'magic', disneylorcana: 'lorcana' })[g] || g; };
 
 /* ---------- the user's own price records (gallery price list, past sales) ---------- */
 let priceRecords = [];
@@ -226,57 +226,154 @@ function ownRecordRows(d) {
   }));
 }
 
-/* ---------- gather + render ---------- */
+/* ---------- gather ---------- */
 const evKind = d => d.kind || (d.card_game ? 'trading_card' : d.artist ? 'artwork' : 'other');
-async function gatherEvidence(rec) {
-  if (rec.evidence || rec.evLoading || rec.sample) return;
-  const d = rec.data, kind = evKind(d);
-  const jobs = [];
-  if (kind === 'trading_card') {
-    const picked = CARD_SOURCES[d.card_game] ? [CARD_SOURCES[d.card_game]] : Object.values(CARD_SOURCES);
-    jobs.push(...picked);
-  } else if (kind === 'artwork' && d.artist) jobs.push(['Wikidata', wikidataArtRows]);
-  const own = ownRecordRows(d);
-  if (!jobs.length && !own.length) return;
-  rec.evLoading = true;
-  if (currentRecord === rec) renderResult(rec, { keepScroll: true });
-  const checked = [], failed = [], rows = [...own];
-  if (priceRecords.length) checked.push(t('ev_own'));
-  await Promise.all(jobs.map(async ([name, fn]) => {
-    try { rows.push(...await fn(d)); checked.push(name); } catch { failed.push(name); }
-  }));
-  rec.evLoading = false;
-  rec.evidence = { rows: rows.slice(0, 8), checked, failed, ts: Date.now() };
-  persistHistory();
-  if (currentRecord === rec) renderResult(rec, { keepScroll: true });
+/* First the prices that can move the estimate: sold lots, or the market price of the exact card.
+   One run per scan; a second caller gets the same promise. */
+let pricing = new WeakMap(), gathering = new WeakSet();
+function priceRecord(rec, setEstimate) {
+  if (!pricing.has(rec)) pricing.set(rec, findPrices(rec, setEstimate));
+  return pricing.get(rec);
 }
+/* The item is now something else (scanned again, or that was undone): lookups still running are ignored. */
+function dropPrices(rec) { rec.scanNo = (rec.scanNo || 0) + 1; pricing.delete(rec); gathering.delete(rec); }
+async function findPrices(rec, setEstimate) {
+  const d = rec.data, scan = rec.scanNo, kind = evKind(d), ev = { rows: ownRecordRows(d), failed: [], ts: Date.now() };
+  const card = kind === 'trading_card' && CARD_SOURCES[cardGame(d)];
+  if (card) {
+    try { ev.rows.push(...await card[1](d)); } catch { ev.failed.push(card[0]); }
+  } else if (kind !== 'trading_card') {
+    try { await loadScript('sales.js'); ev.sold = await soldFor(d); } catch { ev.failed.push(t('ev_lots')); }
+  }
+  if (rec.scanNo !== scan) return;
+  rec.evidence = ev;
+  if (setEstimate) useMarketPrice(rec);
+}
+/* What the estimate becomes with those prices, or null when they cannot move it. */
+function marketPrice(rec) {
+  const d = rec.data, ev = rec.evidence;
+  if (!ev || d.ai) return null;
+  const cards = evKind(d) === 'trading_card' ? (ev.rows || []).filter(r => r.comparable && r.url) : [];
+  if (cards.length === 1) return { est: cards[0].usd, low: null, high: null, from: cards[0].source };
+  return ev.sold && typeof priceFromSales === 'function' ? priceFromSales(d, ev.sold) : null;
+}
+/* Moves the estimate there, and keeps what the AI said on its own. */
+function useMarketPrice(rec) {
+  const p = marketPrice(rec), d = rec.data;
+  if (p) rec.data = { ...d, est_value_usd: p.est, value_low_usd: p.low, value_high_usd: p.high, ai: { est: d.est_value_usd, from: p.from || '' } };
+  // the AI's own range for art held the real price about 1 time in 4, so on its own it gets a wider one
+  else if (!d.ai && evKind(d) === 'artwork' && d.art_form !== 'reproduction' && d.est_value_usd > 0)
+    rec.data = { ...d, value_low_usd: Math.min(d.value_low_usd || Infinity, d.est_value_usd / 2), value_high_usd: Math.max(d.value_high_usd || 0, d.est_value_usd * 2) };
+  return !!p;
+}
+/* Then the context: reported sales, and asking prices. */
+async function gatherEvidence(rec) {
+  if (rec.sample || gathering.has(rec) || (rec.evidence && rec.evidence.done)) return;
+  const scan = rec.scanNo, stale = () => rec.scanNo !== scan;
+  const show = () => { if (currentRecord === rec) renderResult(rec, { keepScroll: true }); };
+  gathering.add(rec);
+  show();
+  await priceRecord(rec);
+  if (stale()) return;
+  show();
+  const d = rec.data, ev = rec.evidence;
+  try {
+    if (evKind(d) === 'artwork' && d.artist && d.art_form !== 'reproduction') {
+      const r = await reportedFor(d, ev.sold ? 2 : 3);
+      ev.reported = r.rows; ev.failed.push(...r.failed);
+    } else if (evKind(d) === 'other' && typeof rolexRows === 'function') ev.rows.push(...await rolexRows(d));
+  } catch { ev.failed.push(t('ev_reported')); }
+  if (stale()) return;
+  ev.done = !ev.failed.length;
+  if (!ev.done) pricing.delete(rec); // asked again the next time this scan is opened
+  gathering.delete(rec);
+  persistHistory();
+  show();
+}
+
+/* ---------- render ---------- */
 const evMedian = rows => {
   const v = rows.filter(r => r.comparable && r.usd > 0).map(r => r.usd).sort((a, b) => a - b);
   return v.length ? { n: v.length, low: v[0], high: v[v.length - 1], mid: v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2 } : null;
 };
+const evRow = r => {
+  const inner = `${r.img ? `<img class="ev-img" src="${esc(r.img)}" alt="" loading="lazy">` : ''}
+    <span class="ev-body"><span class="ev-src">${esc(r.source)}${r.tag ? `<em>${esc(r.tag)}</em>` : ''}</span><strong${r.quote ? ' class="ev-quote"' : ''}>${esc(r.title)}</strong>${r.sub ? `<span class="ev-sub">${esc(r.sub)}</span>` : ''}</span>
+    <span class="ev-price">${r.usd != null ? fmtShort(r.usd) : esc(r.amountText || '')}</span>`;
+  return r.url ? `<a class="ev-row" href="${esc(r.url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="ev-row">${inner}</div>`;
+};
+const evList = rows => (rows.length ? `<div class="ev-list">${rows.map(evRow).join('')}</div>` : '');
+const evDay = s => new Date(s + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const evMonth = (s, y) => new Date(s + 'T12:00').toLocaleDateString(undefined, { month: 'short', ...(y && { year: 'numeric' }) });
+/* Every sold price as a dot on a log scale, with the estimate marked. The rows under it are the same data in words. */
+function priceStrip(s, est) {
+  const lo = Math.log(Math.min(s.prices[0], est || Infinity)), hi = Math.log(Math.max(s.prices[s.prices.length - 1], est || 0));
+  if (s.n < 4 || hi - lo < .2) return '';
+  const x = v => (3 + 94 * (Math.log(v) - lo) / (hi - lo)).toFixed(1);
+  const m = fmtShort, at = est && +x(est);
+  return `<div class="ev-strip" role="img" aria-label="${esc(`${m(s.prices[0])} – ${m(s.prices[s.prices.length - 1])}${est ? `. ${t('ev_estimate')} ${m(est)}` : ''}`)}">
+    ${s.inside < s.n ? `<span class="ev-band" style="left:${x(s.most[0])}%;right:${(100 - x(s.most[1])).toFixed(1)}%"></span>` : ''}
+    ${s.prices.map(v => `<i style="left:${x(v)}%" title="${m(v)}"></i>`).join('')}
+    ${est ? `<b style="left:${at}%"><span class="${at > 70 ? 'to-left' : at < 30 ? 'to-right' : ''}">${t('ev_estimate')}</span></b>` : ''}
+  </div>
+  <div class="ev-scale"><span>${m(s.prices[0])}</span><span>${m(s.prices[s.prices.length - 1])}</span></div>`;
+}
+function soldHtml(rec) {
+  const s = rec.evidence.sold, d = rec.data, m = fmtShort;
+  const what = t('ev_kinds')[s.house ? 'lot' : s.kind || 'work'][s.n === 1 ? 0 : 1].replace('{maker}', esc(s.maker));
+  const rows = s.rows.map(r => ({ source: `${r.house}, ${evDay(r.date)}`, title: r.title || r.medium || s.maker, url: r.url, usd: r.usd, tag: r.same ? t('ev_same') : '',
+    sub: [r.medium, r.size, new Intl.NumberFormat('en', { style: 'currency', currency: r.cur, maximumFractionDigits: 0 }).format(r.price)].filter(Boolean).join(', ') }));
+  const why = d.ai ? `${t(!d.ai.est ? 'ev_mix_none' : s.house ? 'ev_mix_half' : 'ev_mix')}${d.ai.est ? ` ${t('ev_ai_said')} ${m(d.ai.est)}.` : ''}`
+    : s.kind === 'after' ? t('ev_after') : s.other ? t('ev_other') : !s.house && !/^(original|limited_edition_print)$/.test(d.art_form || '') ? t('ev_unsure') : s.n < 2 ? t('ev_few') : '';
+  return `<p class="ev-lead">${t('ev_lead').replace('{n}', s.n).replace('{what}', what).replace('{when}', evMonth(s.from) + ' – ' + evMonth(s.to, true))}
+      ${s.n > 1 ? `${t(s.inside < s.n ? 'ev_most' : 'ev_from_to').replace('{k}', s.inside).replace('{n}', s.n)} <strong>${m(s.most[0])} – ${m(s.most[1])}</strong>${t('ev_stop')}` : ''}</p>
+    ${priceStrip(s, d.est_value_usd)}
+    ${evList(rows.slice(0, 3))}
+    ${rows.length > 3 ? `<details class="ev-more"><summary>${t('ev_more').replace('{n}', rows.length - 3)}</summary>${evList(rows.slice(3))}</details>` : ''}
+    <p class="ev-note">${why ? why + ' ' : ''}${t('ev_credit')} <a href="https://www.pandorlabs.com" target="_blank" rel="noopener">PandorLabs</a>, <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a>.</p>`;
+}
+/* One line under the estimate: what stands behind it. */
+function priceBasis(rec) {
+  const d = rec.data, ev = rec.evidence, sold = ev && ev.sold;
+  if (d.ai && d.ai.from) return t('ev_basis_card').replace('{s}', esc(d.ai.from));
+  if (d.ai && sold) return t('ev_basis')[sold.n === 1 ? 0 : 1].replace('{n}', sold.n);
+  return ev && !gathering.has(rec) && evKind(d) === 'artwork' && !sold && d.est_value_usd != null ? t('ev_basis_ai') : '';
+}
+const artLinks = artist => [
+  ["Christie's", 'https://www.christies.com/en/search?entry=' + enc(artist) + '&page=1&sortby=relevance&tab=sold_lots'],
+  ['HENI News', 'https://heni.com/news?artist=' + enc(artist)],
+  ['Artsy', 'https://www.artsy.net/search?term=' + enc(artist)],
+  ['Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + enc(artist)],
+];
 function evidenceHtml(rec) {
-  const ev = rec.evidence, d = rec.data;
-  if (rec.evLoading) return `<div class="card ev-card"><div class="carousel-head"><h3>${t('ev_title')}</h3><span>${t('ev_checking')}</span></div><div class="ev-skel"></div></div>`;
-  if (!ev) return '';
-  const m = evMedian(ev.rows);
-  const priced = ev.rows.some(r => r.usd != null || r.amountText);
-  const row = r => {
-    const inner = `${r.img ? `<img class="ev-img" src="${esc(r.img)}" alt="" loading="lazy">` : ''}
-      <span class="ev-body"><span class="ev-src">${esc(r.source)}</span><strong>${esc(r.title)}</strong>${r.sub ? `<span class="ev-sub">${esc(r.sub)}</span>` : ''}</span>
-      <span class="ev-price">${r.usd != null ? fmtMoney(r.usd) : esc(r.amountText || '')}</span>`;
-    return r.url ? `<a class="ev-row" href="${esc(r.url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="ev-row">${inner}</div>`;
-  };
+  const ev = rec.evidence, d = rec.data, kind = evKind(d), art = kind === 'artwork' && d.artist && d.art_form !== 'reproduction', busy = gathering.has(rec);
+  const head = `<div class="carousel-head"><h3>${t('ev_title')}</h3>${busy ? `<span>${t('ev_checking')}</span>` : ''}</div>`;
+  if (!ev) return busy ? `<div class="card ev-card">${head}<div class="ev-skel"></div></div>` : '';
+  const rows = ev.rows || [], told = ev.reported || [], own = rows.filter(r => !r.url), found = rows.filter(r => r.url), m = evMedian(own);
+  const priced = ev.sold || told.length || rows.some(r => r.usd != null || r.amountText), failed = ev.failed || [];
+  if (!priced && !failed.length && kind !== 'trading_card' && !(kind === 'artwork' && d.artist)) return '';
   return `<div class="card ev-card">
-    <div class="carousel-head"><h3>${t('ev_title')}</h3><span>${ev.checked.length ? esc(ev.checked.join(', ')) : ''}</span></div>
-    ${ev.rows.length ? `<div class="ev-list">${ev.rows.map(row).join('')}</div>` : ''}
-    ${!priced ? `<p class="ev-note">${t('ev_none')}</p>` : ''}
-    ${m ? `<div class="ev-sum"><span>${m.n === 1 ? t('ev_match') : t('ev_range')} <b>${m.n === 1 ? fmtMoney(m.mid) : fmtMoney(m.low) + ' – ' + fmtMoney(m.high)}</b></span>
+    ${head}
+    ${evList(own)}
+    ${m ? `<div class="ev-sum"><span>${t('ev_range')} <b>${m.n === 1 ? fmtMoney(m.mid) : fmtMoney(m.low) + ' – ' + fmtMoney(m.high)}</b></span>
       <button class="btn-ghost ev-use" type="button" data-ev-use="${m.mid}">${t('ev_use')}</button></div>` : ''}
-    ${priced && !m ? `<p class="ev-note">${t(evKind(d) === 'trading_card' ? 'ev_ambiguous' : 'ev_context')}</p>` : ''}
-    ${ev.failed && ev.failed.length ? `<p class="ev-note">${t('ev_failed')} ${esc(ev.failed.join(', '))}</p>` : ''}
-    ${evKind(d) === 'artwork' && d.artist ? `<div class="ev-links"><span>${t('ev_lookup')}</span>${artLinks(d.artist).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>` : ''}
+    ${ev.sold ? soldHtml(rec) : ''}
+    ${evList(found)}
+    ${marketPrice(rec) && rec.customValueUsd == null ? `<button class="btn-ghost ev-use" type="button" data-ev-price>${t('ev_apply')}</button>` : ''}
+    ${told.length ? `<h4 class="ev-h">${t('ev_reported')}</h4>${evList(told)}<p class="ev-note">${t('ev_reported_note')}</p>` : ''}
+    ${!priced && !busy && !failed.length ? `<p class="ev-note">${t(d.art_form === 'reproduction' ? 'ev_repro' : 'ev_none')}</p>` : ''}
+    ${kind === 'trading_card' && found.length && !found.some(r => r.comparable) ? `<p class="ev-note">${t('ev_ambiguous')}</p>` : ''}
+    ${failed.length ? `<p class="ev-note">${t('ev_failed')} ${esc(failed.join(', '))}</p>` : ''}
+    ${art ? `<div class="ev-links"><span>${t('ev_lookup')}</span>${artLinks(d.artist).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>` : ''}
   </div>`;
 }
+document.addEventListener('click', e => {
+  if (!currentRecord || !e.target.closest('[data-ev-price]') || !useMarketPrice(currentRecord)) return;
+  persistHistory();
+  renderResult(currentRecord, { keepScroll: true });
+  renderHome();
+  toast(t('ev_updated'));
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ev-use]');
   if (!b || !currentRecord) return;

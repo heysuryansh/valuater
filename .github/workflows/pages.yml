@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: node --check public/app.js && node --check netlify/functions/gemini.js
+      - run: for f in public/app.js public/market.js public/sales.js netlify/functions/gemini.js; do node --check "$f" || exit 1; done
       # Stamp the asset links with this commit, so a new page never loads an older cached script or stylesheet
       - run: sed -i "s/__BUILD__/${GITHUB_SHA::8}/g" public/index.html public/privacy.html
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

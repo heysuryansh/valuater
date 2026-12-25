@@ -14,7 +14,7 @@ Point your camera at a collectible, an artwork or any product. Valuater names it
 |---|---|---|
 | **Sample result** | Open a complete saved result: identity, value, range, trend, similar items | Nothing |
 | **Scan** | Use the camera or upload a photo, then identify it | Nothing |
-| **Market evidence** | Under the value, see what backs it: live market prices for Pokémon, Magic and Yu-Gi-Oh! cards, an artist's public record, and your own price records. Each result names the sources it checked | Nothing |
+| **Market evidence** | Under the value, see what backs it: what the artist's works sold for at auction, sales reported in the press, live prices for five card games, and your own price records. Every price names its source and links to it | Nothing |
 | **Card prices on Home** | Browse well-known trading cards with current market prices | Nothing |
 | **Price records** | Import a price list or past sales as CSV. Matching rows appear first on a result and can set its value | A CSV file |
 | **Barcode check** | A barcode in the photo is read on your device and checked against open product databases | Nothing extra |
@@ -33,8 +33,44 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 ## For art collectors and galleries
 
 - **At the gallery desk.** Export your inventory or past sales from your gallery software as CSV and import it under **Settings**, **Import price records**. A scan of a work by an artist in that list shows your own figures first. The import reads a sold price before an asking price, never a purchase cost, and converts currencies.
-- **At a fair or a studio.** A scan names the artist only when the work is signed, labelled or named in your note. The result then shows the artist's Wikidata record and links to Christie's sold lots and Artsy for that artist.
-- **What it cannot do yet.** There is no free, open database of art sale prices. For most artists the range is an AI estimate, and the result says so.
+- **At a fair or a studio.** A scan names the artist only when the work is signed, labelled or named in your note. The result then shows what that artist's works of the same kind sold for, with a link to each lot, and moves the estimate toward those prices.
+- **Original, edition or reproduction?** Prices of originals move the estimate only when the scan is sure what the work is. When it is not, the result says so. Add "original oil on canvas" or "signed edition of 50" to your note and scan again.
+- **For insurance.** Save the result, set your own valuation, and export your assets as CSV.
+- **What it cannot do yet.** The sold lots are from May to November 2026, mostly European and American sales. Indian auction houses do not publish their results as open data, so for many Indian artists you see reported sales, not a full list.
+
+## Where the prices come from
+
+| Source | What it adds | Terms |
+|---|---|---|
+| [PandorLabs](https://huggingface.co/datasets/pandorlabs/art-auction-results) | 24,429 lots by 8,337 makers, sold from May to November 2026 at Christie's, Sotheby's, Phillips, Bonhams and others: art, watches, bags, bottles | CC BY-NC-ND 4.0, non-commercial |
+| Newspapers, art magazines and auction houses | 68 reported sales by 55 artists, mostly Indian, each linked to the page it was read on | Facts, with links |
+| Wikipedia | Sentences about sales in the artist's own article | CC BY-SA 4.0 |
+| TCGdex, Scryfall, YGOPRODeck, Lorcast, OPTCG API | Market prices of Pokémon, Magic, Yu-Gi-Oh!, Lorcana and One Piece cards | Free public APIs |
+| [Timepiece Hunter](https://timepiecehunter.com) | Median asking price of 159 Rolex references | CC BY 4.0 |
+| Your CSV | Your price list or past sales | Stays in your browser |
+
+Details, and how to add a reported sale, are in [public/data/README.md](public/data/README.md).
+
+**How they change the estimate**
+
+- **Art:** three parts the median sold price of the artist's works of the same kind (or of the same title), one part the AI's reading of your photo.
+- **Watches, bags and bottles:** half and half.
+- **A card that matches exactly one printing:** its market price.
+- **No match:** the AI's guess alone, and the result says so.
+
+Reported sales and asking prices never change the estimate. The press writes about the highest prices, not the usual ones.
+
+## How good is the estimate
+
+Tested on 196 sold lots with their price hidden: 157 works of art and 39 watches, bags and bottles.
+
+| | AI alone | With sold prices |
+|---|---|---|
+| Typical error | 2.6 times too high or too low | 1.7 times |
+| Within half to double the real price | 40% | 59% |
+| Real price inside the range shown | 26% | 59% |
+
+So it is a better guide than the AI alone, and still wrong by more than double for 4 in 10. Two things to know about the test: the AI was given the artist, title and medium as text, not a photo, and the lots come from the same sales season as the prices it is compared with. Expect less from a poor photo or an older sale.
 
 ## Design decisions
 
@@ -42,7 +78,8 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 - **Value first.** A result opens on the value and its range, next to the photo. Save and Scan another stay pinned at the bottom.
 - **Undo, not confirm.** Deleting a scan takes one tap and can be undone for six seconds.
 - **A result before a sign-up.** The sample scan shows the whole report with no key and no account, so you know what you get before you set anything up.
-- **Say that it is an estimate, and show the evidence.** Values come from an AI model. Where a public source or your own records hold a price, the result lists it with the source's name, and says plainly when nothing matched. A market price can replace the estimate only when exactly one printing of a card, or your own records, match.
+- **Say that it is an estimate, and show the evidence.** Where a public source or your own records hold a price, the result lists it with the source's name, says how it moved the estimate and what the AI said on its own. It says plainly when nothing matched.
+- **Never change a saved value on its own.** A scan you saved earlier keeps its estimate. When new prices match it, a button offers to update it.
 - **Verify what can be verified.** A barcode is read on the device and matched against open product databases, and the match is shown as verified. Everything else is marked as the model's best reading, with a confidence figure.
 - **Fast answer first, detail after.** Identity and value arrive first. The price trend and similar items load after the result is already on screen.
 - **Your collection stays with you.** Scans and collections live in your browser. There is no account, and the only server is a function that passes a scan to Gemini without storing it.
@@ -54,13 +91,14 @@ The app carries the same list on its own [privacy page](https://valuater.vercel.
 - **The photo you scan and your questions** go to Google's Gemini API, through a function on Vercel that adds the key and stores nothing.
 - **A barcode number**, when one is found, goes to open product databases.
 - **Names of similar items** go to Wikipedia, Wikimedia Commons and Openverse to fetch a photo. An item with no photo is left out.
-- **Trading card names** go to TCGdex, Scryfall and YGOPRODeck for market prices, and **artist names** go to Wikidata for the artist's public record. Each result lists the sources it checked under Market evidence. Price records you import (CSV) stay in this browser.
+- **Trading card names** go to TCGdex, Scryfall, YGOPRODeck, Lorcast or OPTCG API for market prices, and **artist names** go to Wikipedia for reported sales. Sold lots, press reports and Rolex prices are files on Valuater's own address, so that lookup tells no one else. Price records you import (CSV) stay in this browser.
 - **Nothing else.** History, collections, settings and the key are stored only in your browser. The exchange rate and the Inter Tight font are fetched without any of your data.
 
 ## Known limits
 
 - Values are AI estimates, not appraisals. Do not buy, sell or insure on them alone.
-- Card prices cover Pokémon, Magic and Yu-Gi-Oh!. Recorded art sales exist in open data for only a few famous artists, and those are sales of other works, shown as context.
+- The sold prices are for other works by the same artist, not for the one in your photo. Size, date, condition and provenance can move a price far outside the range.
+- Card prices cover Pokémon, Magic, Yu-Gi-Oh!, Lorcana and One Piece, for ungraded cards.
 - Scans share one free Gemini quota. When it runs out for the day, scans fail until it resets or you add your own key.
 - Checked in Chrome. Safari and Firefox are not yet tested.
 - The camera needs a secure (https) page and your permission. Uploading a photo always works.
@@ -77,4 +115,6 @@ npx serve public
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+Code: MIT. See [LICENSE](LICENSE).
+
+The files in `public/data` keep the terms of their sources, listed in [public/data/README.md](public/data/README.md). The sold lots are for non-commercial use: remove `public/data/lots` if you charge for the app or run ads on it. It works without them.

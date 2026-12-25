@@ -148,11 +148,11 @@ const I18N = {
     theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
     data_section: 'Your data', export_history: 'Export history', clear_history: 'Clear history',
     sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
-    about_note: 'Valuater v2.9 · Values and trends are AI estimates, not financial advice. No account: history, collections and settings stay in this browser. A photo you scan is sent to Google Gemini to identify it.',
+    about_note: 'Valuater v3.0 · Values are estimates, not financial advice. No account: history, collections and settings stay in this browser. A photo you scan is sent to Google Gemini to identify it.',
     save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
     by_condition: 'By condition', as_shown: 'As shown', cond_mint: 'Mint', cond_good: 'Good', cond_fair: 'Fair',
-    typical_range: 'Typical range', ai_estimate: 'AI estimate',
+    typical_range: 'Likely range', ai_estimate: 'AI estimate',
     about_product: 'About this item', could_also_be: 'Could also be', details: 'Details',
     model_number: 'Model number', barcode: 'Barcode', condition_photo: 'Condition (from photo)',
     photos_corrections: 'Photos & corrections',
@@ -162,12 +162,29 @@ const I18N = {
     reanalyse: 'Scan again', reanalysing: 'Scanning again…', last_reanalysed: 'Scanned again on',
     notes_fields: 'Your notes & fields', notes: 'Notes', notes_ph: 'Condition, where you saw it, asking price\u2026',
     add_field: 'Add a field',
-    own_value_hint: 'Amount in {cur}. Shown in My Assets and in lists. Clear it to go back to the AI estimate.',
-    ev_title: 'Market evidence', ev_checking: 'Checking sources…', ev_own: 'Your records',
-    ev_none: 'No public price record matched this item. The range above is an AI estimate.',
-    ev_context: 'These records are context about the maker, not prices for this exact item. The range above is an AI estimate.',
+    own_value_hint: 'Amount in {cur}. Shown in My Assets and in lists. Clear it to go back to the estimate.',
+    ev_title: 'Market evidence', ev_checking: 'Checking sources…', ev_pricing: 'Checking sold prices…', ev_own: 'Your records', ev_lots: 'Sold lots',
+    ev_lead: '<strong>{n} {what}</strong> sold at auction, {when}.', ev_most: '{k} of {n} went for', ev_from_to: 'They went for', ev_stop: '.',
+    ev_kinds: {
+      painting: ['painting by {maker}', 'paintings by {maker}'], paper: ['work on paper by {maker}', 'works on paper by {maker}'],
+      print: ['print by {maker}', 'prints by {maker}'], photo: ['photograph by {maker}', 'photographs by {maker}'],
+      sculpture: ['sculpture or object by {maker}', 'sculptures and objects by {maker}'], after: ['work after {maker}', 'works after {maker}'],
+      work: ['work by {maker}', 'works by {maker}'], lot: ['{maker} lot like this', '{maker} lots like this'],
+    },
+    ev_estimate: 'Estimate', ev_same: 'Same title', ev_more: 'Show {n} more',
+    ev_mix: 'The estimate is three parts these prices, one part the AI’s reading of your photo.', ev_mix_half: 'The estimate is half these prices, half the AI’s reading of your photo.',
+    ev_mix_none: 'The estimate comes from these prices.', ev_ai_said: 'On its own the AI said',
+    ev_after: 'This looks like a reproduction, so only works sold as “after” the artist are shown. They have not moved the estimate.',
+    ev_unsure: 'The photo does not settle whether this is an original, a limited edition or a reproduction, so these prices have not moved the estimate. Say which it is under “Scan again” to use them.',
+    ev_other: 'None of them is the same kind of work, so they have not moved the estimate.', ev_few: 'One sale is too few to move the estimate.', ev_credit: 'Prices include the buyer’s premium. Sold lots:',
+    ev_basis: ['Based on 1 sold price', 'Based on {n} sold prices'], ev_basis_card: 'Market price of this exact card, from {s}', ev_basis_ai: 'AI guess, not checked against sales',
+    ev_apply: 'Update the estimate with these prices', ev_updated: 'Estimate updated',
+    ev_reported: 'Reported sales', ev_reported_note: 'The press mostly reports the highest sales. These show how far the artist’s prices reach, not what this work is worth.',
+    ev_asking: 'median asking price', ev_listings: 'listings',
+    ev_none: 'No sold price matched this item, so the range is the AI’s guess alone. Treat it as a rough guide.',
+    ev_repro: 'This looks like a reproduction. Prices for the artist’s original works do not apply to it.',
     ev_ambiguous: 'More than one printing matches this card, so no single price is set. Open a row to see which one is yours.',
-    ev_match: 'Market price for this card', ev_range: 'Matching records', ev_use: 'Use as my value', ev_used: 'Value set from market evidence',
+    ev_range: 'Matching records', ev_use: 'Use as my value', ev_used: 'Value set from market evidence',
     ev_failed: 'Could not reach:', ev_lookup: 'Look up this artist',
     mk_title: 'Collectible cards', mk_updated: 'Market prices, updated', mk_note: 'TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.',
     import_records: 'Import price records', import_records_sub: 'CSV with title or artist, price, and optionally currency and year. Stays in this browser.',
@@ -176,7 +193,7 @@ const I18N = {
     similar: 'Similar items', ai_estimates: 'AI estimates',
     launch_price: 'Launch price', released: 'Released', demand: 'Demand', rarity: 'Rarity',
     from: 'From', match_conf: '% match confidence', identity_via: 'identity via', identified_on: 'Identified on',
-    footer_note: 'Values are AI estimates and can differ from actual market prices.',
+    footer_note: 'Values are estimates and can differ from actual market prices.',
     verified_chip: '\u2713 Barcode verified', delta_sfx: '\u00b7 5 yr',
     toast_saved_asset: 'Saved to My Assets', toast_removed_asset: 'Removed from My Assets',
     toast_removed: 'Removed from history', toast_cleared: 'History cleared',
@@ -272,11 +289,11 @@ const I18N = {
     theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
     data_section: 'आपका डेटा', export_history: 'इतिहास निर्यात करें', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
     sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    about_note: 'Valuater v2.9 · मूल्य और ट्रेंड एआई अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास, संग्रह और सेटिंग इसी ब्राउज़र में रहते हैं। स्कैन की गई फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है।',
+    about_note: 'Valuater v3.0 · मूल्य अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास, संग्रह और सेटिंग इसी ब्राउज़र में रहते हैं। स्कैन की गई फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है।',
     save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
     by_condition: '\u0938\u094d\u0925\u093f\u0924\u093f \u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930', as_shown: '\u091c\u0948\u0938\u0940 \u0926\u093f\u0916 \u0930\u0939\u0940 \u0939\u0948', cond_mint: '\u0928\u0908 \u091c\u0948\u0938\u0940', cond_good: '\u0905\u091a\u094d\u091b\u0940', cond_fair: '\u0938\u093e\u0927\u093e\u0930\u0923',
-    typical_range: '\u0938\u093e\u092e\u093e\u0928\u094d\u092f \u0926\u093e\u092f\u0930\u093e', ai_estimate: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
+    typical_range: 'संभावित दायरा', ai_estimate: '\u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928',
     about_product: 'इस वस्तु के बारे में', could_also_be: '\u092f\u0939 \u092d\u0940 \u0939\u094b \u0938\u0915\u0924\u093e \u0939\u0948', details: '\u0935\u093f\u0935\u0930\u0923',
     model_number: '\u092e\u0949\u0921\u0932 \u0928\u0902\u092c\u0930', barcode: '\u092c\u093e\u0930\u0915\u094b\u0921', condition_photo: '\u0938\u094d\u0925\u093f\u0924\u093f (\u092b\u094b\u091f\u094b \u0938\u0947)',
     photos_corrections: '\u092b\u094b\u091f\u094b \u0914\u0930 \u0938\u0941\u0927\u093e\u0930',
@@ -287,11 +304,28 @@ const I18N = {
     notes_fields: '\u0906\u092a\u0915\u0947 \u0928\u094b\u091f\u094d\u0938 \u0914\u0930 \u095e\u0940\u0932\u094d\u0921', notes: '\u0928\u094b\u091f\u094d\u0938', notes_ph: '\u0938\u094d\u0925\u093f\u0924\u093f, \u0915\u0939\u093e\u0901 \u0926\u0947\u0916\u093e, \u092e\u093e\u0901\u0917\u0940 \u0917\u0908 \u0915\u0940\u092e\u0924\u2026',
     add_field: '\u095e\u0940\u0932\u094d\u0921 \u091c\u094b\u0921\u093c\u0947\u0902',
     own_value_hint: '\u0930\u093e\u0936\u093f {cur} \u092e\u0947\u0902\u0964 \u092e\u0947\u0930\u0940 \u0938\u0902\u092a\u0924\u094d\u0924\u093f \u0914\u0930 \u0938\u0942\u091a\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u0926\u093f\u0916\u0947\u0917\u0940\u0964 \u090f\u0906\u0908 \u0905\u0928\u0941\u092e\u093e\u0928 \u092a\u0930 \u0932\u094c\u091f\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0916\u093e\u0932\u0940 \u0915\u0930\u0947\u0902\u0964',
-    ev_title: 'बाज़ार के प्रमाण', ev_checking: 'स्रोत जाँच रहे हैं…', ev_own: 'आपके रिकॉर्ड',
-    ev_none: 'इस वस्तु के लिए कोई सार्वजनिक मूल्य रिकॉर्ड नहीं मिला। ऊपर की रेंज एआई अनुमान है।',
-    ev_context: 'ये रिकॉर्ड कलाकार के बारे में संदर्भ हैं, इसी वस्तु के दाम नहीं। ऊपर की रेंज एआई अनुमान है।',
+    ev_title: 'बाज़ार के प्रमाण', ev_checking: 'स्रोत जाँच रहे हैं…', ev_pricing: 'बिकी कीमतें जाँच रहे हैं…', ev_own: 'आपके रिकॉर्ड', ev_lots: 'बिके हुए लॉट',
+    ev_lead: '<strong>{what}: {n}</strong>, नीलामी में बिक्री {when}।', ev_most: '{n} में से {k} की कीमत:', ev_from_to: 'कीमत:', ev_stop: '।',
+    ev_kinds: {
+      painting: ['{maker} की पेंटिंग', '{maker} की पेंटिंग'], paper: ['काग़ज़ पर {maker} का काम', 'काग़ज़ पर {maker} के काम'],
+      print: ['{maker} का प्रिंट', '{maker} के प्रिंट'], photo: ['{maker} की तस्वीर', '{maker} की तस्वीरें'],
+      sculpture: ['{maker} की मूर्ति या वस्तु', '{maker} की मूर्तियाँ और वस्तुएँ'], after: ['{maker} की नक़ल', '{maker} की नक़लें'],
+      work: ['{maker} की कृति', '{maker} की कृतियाँ'], lot: ['ऐसा {maker} लॉट', 'ऐसे {maker} लॉट'],
+    },
+    ev_estimate: 'अनुमान', ev_same: 'वही शीर्षक', ev_more: '{n} और दिखाएँ',
+    ev_mix: 'अनुमान में तीन हिस्से ये कीमतें हैं और एक हिस्सा आपकी फ़ोटो पर एआई की राय।', ev_mix_half: 'अनुमान में आधा हिस्सा ये कीमतें हैं और आधा आपकी फ़ोटो पर एआई की राय।',
+    ev_mix_none: 'अनुमान इन्हीं कीमतों से है।', ev_ai_said: 'सिर्फ़ एआई का अनुमान था',
+    ev_after: 'यह प्रतिकृति लगती है, इसलिए सिर्फ़ वे कृतियाँ दिखाई हैं जो कलाकार की नक़ल के रूप में बिकीं। इनसे अनुमान नहीं बदला।',
+    ev_unsure: 'फ़ोटो से तय नहीं होता कि यह मूल कृति है, सीमित संस्करण है या प्रतिकृति, इसलिए इन कीमतों से अनुमान नहीं बदला। “दोबारा स्कैन करें” में बताएँ कि यह क्या है, तब ये कीमतें जुड़ेंगी।',
+    ev_other: 'इनमें से कोई इसी तरह की कृति नहीं है, इसलिए इनसे अनुमान नहीं बदला।', ev_few: 'एक ही बिक्री से अनुमान नहीं बदला जाता।', ev_credit: 'कीमतों में खरीदार का प्रीमियम शामिल है। बिके लॉट:',
+    ev_basis: ['1 बिकी कीमत पर आधारित', '{n} बिकी कीमतों पर आधारित'], ev_basis_card: 'इसी कार्ड का बाज़ार मूल्य, {s} से', ev_basis_ai: 'एआई का अंदाज़ा, बिक्री से मिलाया नहीं गया',
+    ev_apply: 'इन कीमतों से अनुमान बदलें', ev_updated: 'अनुमान बदल गया',
+    ev_reported: 'ख़बरों में दर्ज बिक्री', ev_reported_note: 'ख़बरों में ज़्यादातर सबसे ऊँची बिक्री आती है। इनसे पता चलता है कि कलाकार की कीमतें कहाँ तक जाती हैं, इस कृति की कीमत नहीं।',
+    ev_asking: 'माँगी गई कीमत का मध्य', ev_listings: 'लिस्टिंग',
+    ev_none: 'कोई बिकी कीमत नहीं मिली, इसलिए यह रेंज सिर्फ़ एआई का अंदाज़ा है। इसे मोटा अनुमान मानें।',
+    ev_repro: 'यह प्रतिकृति लगती है। कलाकार की मूल कृतियों की कीमतें इस पर लागू नहीं होतीं।',
     ev_ambiguous: 'इस कार्ड की एक से ज़्यादा छपाई मिलती है, इसलिए एक दाम तय नहीं किया गया। अपनी छपाई देखने के लिए कोई पंक्ति खोलें।',
-    ev_match: 'इस कार्ड का बाज़ार मूल्य', ev_range: 'मिलते रिकॉर्ड', ev_use: 'मेरा मूल्य बनाएँ', ev_used: 'मूल्य बाज़ार के प्रमाण से लिया गया',
+    ev_range: 'मिलते रिकॉर्ड', ev_use: 'मेरा मूल्य बनाएँ', ev_used: 'मूल्य बाज़ार के प्रमाण से लिया गया',
     ev_failed: 'इन तक पहुँच नहीं हुई:', ev_lookup: 'इस कलाकार को खोजें',
     mk_title: 'संग्रहणीय कार्ड', mk_updated: 'बाज़ार मूल्य, अपडेट', mk_note: 'TCGplayer के बाज़ार मूल्य, TCGdex और Scryfall से। स्रोत के लिए कार्ड पर टैप करें।',
     import_records: 'मूल्य रिकॉर्ड आयात करें', import_records_sub: 'CSV जिसमें शीर्षक या कलाकार, मूल्य, और चाहें तो मुद्रा व वर्ष हो। इसी ब्राउज़र में रहता है।',
@@ -442,13 +476,29 @@ function askSheet({ title, message = '', input = false, ok, danger = false }) {
   });
 }
 
-function fmtMoney(usd, { compact = false } = {}) {
+function fmtMoney(usd) {
   if (usd == null || isNaN(usd)) return '—';
   const inINR = settings.currency === 'INR';
   const val = inINR ? usd * fx.rate : usd;
   const opts = { style: 'currency', currency: inINR ? 'INR' : 'USD', maximumFractionDigits: 0 };
-  if (compact && val >= 100000) opts.notation = 'compact';
   return new Intl.NumberFormat(inINR ? 'en-IN' : 'en-US', opts).format(val);
+}
+/* An estimate is only good to about two figures, so it is not written out to the last rupee. */
+function roundEst(usd) {
+  const rate = settings.currency === 'INR' ? fx.rate : 1, v = usd * rate;
+  if (!(v >= 1000)) return usd;
+  const step = 10 ** (Math.floor(Math.log10(v)) - 1);
+  return Math.round(v / step) * step / rate;
+}
+const fmtEst = usd => fmtMoney(roundEst(usd));
+const fmtEstShort = usd => fmtShort(roundEst(usd));
+// an item's value in a list: the owner's own figure as given, an estimate rounded
+const listValue = rec => (rec.customValueUsd != null ? fmtShort(rec.customValueUsd) : rec.data.est_value_usd != null ? fmtEstShort(rec.data.est_value_usd) : '');
+/* Three figures at most: ₹2.26 Cr, ₹98.8 L, $243K. Whole amounts below a lakh. */
+function fmtShort(usd) {
+  const inr = settings.currency === 'INR', v = inr ? usd * fx.rate : usd;
+  const [size, unit] = v < 99950 ? [1, ''] : inr ? (v >= 9.995e6 ? [1e7, ' Cr'] : [1e5, ' L']) : v >= 9.995e5 ? [1e6, 'M'] : [1e3, 'K'];
+  return size === 1 ? fmtMoney(usd) : (inr ? '₹' : '$') + +(v / size).toPrecision(3) + unit;
 }
 const fmtDate = ts => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -682,9 +732,9 @@ function renderHome() {
   // Home fills with the user's own scans as they arrive; a first visit shows the actions only
   const recent = historyItems.slice(0, 3);
   $('recentBlock').hidden = !recent.length;
-  $('recentList').innerHTML = recent.map(it => `<li class="history-item">${scanRowHtml(it, displayValueUsd(it) != null ? fmtMoney(displayValueUsd(it), { compact: true }) : '')}</li>`).join('');
+  $('recentList').innerHTML = recent.map(it => `<li class="history-item">${scanRowHtml(it, listValue(it))}</li>`).join('');
   $('ovBlock').hidden = !items.length;
-  $('ovPortfolio').textContent = fmtMoney(total, { compact: true });
+  $('ovPortfolio').textContent = fmtShort(total);
   $('ovAssets').textContent = String(items.length);
   $('ovScans').textContent = String(historyItems.length);
   renderMarket();
@@ -1032,7 +1082,7 @@ Rules:
 - specs: 5 to 8 informative label/value pairs (materials, dimensions, launch year, key features).
 - alternates: up to 3 other products this could plausibly be, most likely first.
 - kind: "trading_card", "artwork" or "other".
-- Trading cards: card_game is "pokemon", "magic" or "yugioh" (null for any other game); card_name is only the name printed on the card; card_number is the collector number as printed (e.g. "4/102"); card_set is the set name. Null when not a trading card or not readable.
+- Trading cards: card_game is "pokemon", "magic", "yugioh", "lorcana" or "onepiece" (null for any other game or sport); card_name is only the name printed on the card, with its subtitle for Lorcana ("Elsa - Spirit of Winter"); card_number is the collector number as printed (e.g. "4/102" or "OP01-001"); card_set is the set name. Null when not a trading card or not readable.
 - Artworks (paintings, drawings, prints, sculpture, photographs): artist is the artist's full name, spelled out with no initials where known ("Maqbool Fida Husain", not "M. F. Husain"), when the work is signed, labelled, named in the user's note, or recognisably theirs, otherwise null. Never guess an artist from style alone. work_title is the title if known; medium e.g. "Acrylic on canvas"; art_form is "original", "limited_edition_print", "reproduction" or "unknown". Null for anything that is not an artwork.
 - If the image shows no commercial product (e.g. a pet or landscape), still describe the object: set identified=true, category "Other", and leave value fields null. Only set identified=false if the image is unusable (blurred, empty, unreadable).
 - A photo cannot prove that something is an original or authentic. For artworks, signed items and collectibles, if the photo could show a print, poster, reproduction, replica or a picture of a famous work, name it as a reproduction of that work and value it as a reproduction. Call it an original only when the photo shows clear evidence, or the user's note says so. List the original among the alternates.
@@ -1276,10 +1326,13 @@ async function analyze() {
       verified: verified ? { code: barcode, source: verified.source, image_url: verified.image_url } : (barcode ? { code: barcode, source: null } : null),
       data, notes: '', fields: [], asset: false, customValueUsd: null,
     };
+    // sold prices settle the estimate before it is shown; a slow source is not waited for
+    $('analyzeStatus').textContent = t('ev_pricing');
+    await Promise.race([priceRecord(rec, true), wait(2500)]);
+    if (stale()) return;
     addToHistory(rec);
     openResult(rec);
     enrichRecord(rec);
-    gatherEvidence(rec);
   } catch (e) {
     if (stale()) return;
     // The failure stays on the photo, with the way out beside it, until the user acts.
@@ -1378,7 +1431,7 @@ function renderAssets() {
           <strong>${esc(it.data.name)}</strong>
           <span>${esc(it.data.brand || normCat(it.data.category))}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
         </span>
-        <span class="history-value">${fmtMoney(displayValueUsd(it), { compact: true })}${it.customValueUsd != null ? '<span class="asset-own">' + t('yours_badge') + '</span>' : ''}</span>
+        <span class="history-value">${listValue(it)}${it.customValueUsd != null ? '<span class="asset-own">' + t('yours_badge') + '</span>' : ''}</span>
       </button>
       ${selMode ? '' : `
       <button class="history-del" data-unasset="${it.id}" type="button" aria-label="Remove ${esc(it.data.name)} from assets">
@@ -1519,7 +1572,7 @@ function renderHistory() {
           <strong>${esc(it.data.name)}${it.asset ? '<span class="asset-flag" title="In My Assets"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span>' : ''}</strong>
           <span>${esc(it.data.brand || normCat(it.data.category))}${it.data.brand || it.data.category ? ' · ' : ''}${fmtDate(it.ts)}</span>
         </span>
-        <span class="history-value">${displayValueUsd(it) != null ? fmtMoney(displayValueUsd(it), { compact: true }) : ''}</span>
+        <span class="history-value">${listValue(it)}</span>
       </button>
       <button class="history-del" data-del="${it.id}" type="button" aria-label="Delete ${esc(it.data.name)}">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
@@ -1562,13 +1615,15 @@ function trendSeries(d, range) {
   const yearly = (d.value_trend_10yr && d.value_trend_10yr.length ? d.value_trend_10yr : (d.value_trend_5yr || []))
     .filter(p => p && p.year != null);
   const monthly = (d.value_trend_12mo || []).filter(p => p && p.month);
+  // the modelled trend is drawn so that it ends at the estimate
+  const end = (monthly[monthly.length - 1] || yearly[yearly.length - 1] || {}).value_usd, k = d.ai && end ? d.est_value_usd / end : 1;
   if (range === '1y' && monthly.length) {
     return monthly.map(m => ({
       label: new Date(m.month + '-01').toLocaleDateString(undefined, { month: 'short' }),
-      v: m.value_usd,
+      v: m.value_usd != null ? m.value_usd * k : null,
     }));
   }
-  let ys = yearly.map(y => ({ label: String(y.year), v: y.value_usd }));
+  let ys = yearly.map(y => ({ label: String(y.year), v: y.value_usd != null ? y.value_usd * k : null }));
   if (range === '5y') {
     const minYear = new Date().getFullYear() - 4;
     ys = ys.filter(p => +p.label >= minYear);
@@ -1593,7 +1648,9 @@ function renderResult(rec, { keepScroll = false } = {}) {
   const hasTrend = trendSeries(d, range).some(p => p.v != null) || trendSeries(d, '5y').some(p => p.v != null);
   const origin = [d.manufacturer, d.origin_country].filter(Boolean).join(' · ');
 
-  const cv = d.condition_values || null;
+  // the AI's condition prices move with the estimate
+  const cvK = d.ai && d.ai.est ? d.est_value_usd / d.ai.est : 1;
+  const cv = d.condition_values && Object.fromEntries(Object.entries(d.condition_values).map(([k, v]) => [k, v != null ? v * cvK : v]));
   const hasCond = !!(cv && (cv.mint_usd != null || cv.good_usd != null || cv.fair_usd != null));
   const condSel = hasCond && rec.conditionSel && cv[rec.conditionSel + '_usd'] != null ? rec.conditionSel : null;
   const CONDS = [['mint', t('cond_mint')], ['good', t('cond_good')], ['fair', t('cond_fair')]];
@@ -1601,7 +1658,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
   if (condSel) { headVal = cv[condSel + '_usd']; headLabel = `${t('value_label')}: ${CONDS.find(c => c[0] === condSel)[1]}`; }
   if (rec.customValueUsd != null) { headVal = rec.customValueUsd; headLabel = t('your_valuation'); }
   const statTiles = [
-    d.msrp_usd != null ? [t('launch_price'), fmtMoney(d.msrp_usd, { compact: true })] : null,
+    d.msrp_usd != null ? [t('launch_price'), fmtShort(d.msrp_usd)] : null,
     d.release_year ? [t('released'), String(d.release_year)] : null,
     d.demand ? [t('demand'), esc(d.demand)] : null,
     d.rarity ? [t('rarity'), esc(d.rarity)] : null,
@@ -1619,7 +1676,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
     if (sp.est_price_usd == null) return '';
     const base = d.est_value_usd; // an identical figure on every card reads as copied, so say what it means
     if (base && Math.abs(sp.est_price_usd - base) <= base * 0.01) return t('about_same');
-    return '≈ ' + fmtMoney(sp.est_price_usd, { compact: true });
+    return '≈ ' + fmtShort(sp.est_price_usd);
   };
   // items already known to have no photo are left out; the rest wait on a neutral tile
   const simShown = (d.similar_products || []).map((sp, i) => [sp, i]).filter(([sp]) => simImages.get(simKey(sp)) !== null);
@@ -1633,11 +1690,12 @@ function renderResult(rec, { keepScroll = false } = {}) {
         <img class="answer-thumb" src="${rec.thumb}" alt="Scanned photo">
         <div class="answer-body">
           <div class="val-label"><span>${headVal != null ? headLabel : t('no_estimate')}</span></div>
-          ${headVal != null ? `<div class="money">${fmtMoney(headVal)}</div>` : ''}
+          ${headVal != null ? `<div class="money">${rec.customValueUsd != null || (d.ai && d.ai.from) ? fmtMoney(headVal) : fmtEst(headVal)}</div>` : ''}
           ${rec.customValueUsd != null && d.est_value_usd != null
-            ? `<div class="value-range">${t('ai_estimate')} ${fmtMoney(d.est_value_usd)}</div>` : ''}
+            ? `<div class="value-range">${t(d.ai ? 'ev_estimate' : 'ai_estimate')} ${fmtEst(d.est_value_usd)}</div>` : ''}
           ${rec.customValueUsd == null && !condSel && d.value_low_usd != null && d.value_high_usd != null
-            ? `<div class="value-range">${t('typical_range')} ${fmtMoney(d.value_low_usd)} – ${fmtMoney(d.value_high_usd)}</div>` : ''}
+            ? `<div class="value-range">${t('typical_range')} ${fmtEstShort(d.value_low_usd)} – ${fmtEstShort(d.value_high_usd)}</div>` : ''}
+          ${rec.customValueUsd == null && priceBasis(rec) ? `<div class="value-basis">${priceBasis(rec)}</div>` : ''}
         </div>
       </div>
       ${hasCond ? `
@@ -2058,15 +2116,17 @@ All photos show the same single item from different angles. Correct and refine t
     }
     if (!data.identified) throw new Error('Could not identify from these photos. Try clearer shots or more detail in the feedback.');
     const before = { data: prev, enriched: rec.enriched, evidence: rec.evidence, customValueUsd: rec.customValueUsd };
+    dropPrices(rec);
     rec.data = data;
     rec.reanalyzedAt = Date.now();
     rec.enriched = false;
     rec.evidence = null; // the item may now be something else
+    await Promise.race([priceRecord(rec, true), wait(2500)]);
     persistHistory();
     renderResult(rec);
     $('resultScroll').scrollTop = 0;
     // picking another identity is one tap, so it can be taken back
-    if (pickedAlt) toast(`${t('alt_changed')} ${data.name}`, { label: t('undo'), run: () => { Object.assign(rec, before); persistHistory(); if (currentRecord === rec) renderResult(rec); renderHistory(); } });
+    if (pickedAlt) toast(`${t('alt_changed')} ${data.name}`, { label: t('undo'), run: () => { dropPrices(rec); Object.assign(rec, before); persistHistory(); if (currentRecord === rec) renderResult(rec); renderHistory(); } });
     else toast(t('toast_updated'));
     enrichRecord(rec);
     gatherEvidence(rec);
@@ -2094,7 +2154,7 @@ function chatMsgHtml(m) {
       <button class="msg-card" data-card="${rec.id}" type="button">
         <img src="${rec.thumb}" alt="">
         <span class="mc-body"><strong>${esc(rec.data.name)}</strong><span>${esc(rec.data.brand || rec.data.category || '')}</span></span>
-        <span class="mc-val">${fmtMoney(displayValueUsd(rec), { compact: true })}</span>
+        <span class="mc-val">${listValue(rec)}</span>
       </button>`;
   }
   return `<div class="msg bot">${esc(m.text)}${card}</div>`;
@@ -2146,10 +2206,11 @@ async function sendChat() {
       const data = await recognize(effApiKey(), ANALYZE_PROMPT, attFull.split(',')[1], text);
       if (!data.identified) throw new Error('I could not identify anything in that photo. Try a clearer, closer shot.');
       const rec = { id: newId(), ts: Date.now(), thumb: attThumb, img: attMid, photos: [], data, notes: '', fields: [], asset: false, customValueUsd: null, fromChat: true };
+      await Promise.race([priceRecord(rec, true), wait(2500)]);
       addToHistory(rec);
       enrichRecord(rec);
-      const val = data.est_value_usd != null
-        ? `Estimated market value: ${fmtMoney(data.est_value_usd)}.`
+      const val = rec.data.est_value_usd != null
+        ? `Estimated market value: ${fmtEst(rec.data.est_value_usd)}.`
         : 'I could not put a reliable market value on it.';
       chatMsgs.push({
         role: 'assistant',
@@ -2389,7 +2450,7 @@ function bindEvents() {
   loadPriceRecords(); updateRecordsRow();
   $('exportCsvBtn').addEventListener('click', () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Collection', 'In assets', 'AI value (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];
+    const rows = [['Name', 'Brand', 'Category', 'Variant', 'Model', 'Year', 'Collection', 'In assets', 'Estimate (USD)', 'Your value (USD)', `Value (${settings.currency})`, 'Condition', 'Date', 'Notes']];
     historyItems.forEach(r => {
       const d = r.data, dv = displayValueUsd(r);
       rows.push([
