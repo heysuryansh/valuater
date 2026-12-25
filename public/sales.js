@@ -32,18 +32,22 @@ const lotFile = w => {
   if (!lotFiles.has(i)) lotFiles.set(i, mkJson('data/lots/' + i + '.json' + ASSET_V).catch(e => { lotFiles.delete(i); throw e; }));
   return lotFiles.get(i);
 };
+/* Houses of watches, bags, glass and whisky that data/lots files under their own name (BRANDS in scripts/build-lots.py) */
+const HOUSES = /\b(?:patek philippe|audemars piguet|vacheron constantin|jaeger[- ]lecoultre|tag heuer|grand seiko|rolex|tudor|omega|breitling|longines|iwc|panerai|hublot|zenith|blancpain|breguet|richard mille|franck muller|chopard|piaget|seiko|universal geneve|swatch|hermes|louis vuitton|chanel|dior|gucci|goyard|prada|cartier|van cleef|boucheron|bulgari|tiffany|mikimoto|faberge|georg jensen|lalique|baccarat|daum|meissen|sevres|wedgwood|royal copenhagen|leica|montblanc|macallan|yamazaki|hibiki|karuizawa|hanyu|springbank|bowmore|dalmore|ardbeg|lagavulin|glenfiddich|glenlivet|highland park|port ellen|glenfarclas|balvenie)\b/;
+const HOUSE_NAME = { dior: 'christian dior', tiffany: 'tiffany co', 'van cleef': 'van cleef arpels' };
 /* The maker's entry, or null. "Husain", "M. F. Husain" and "Maqbool Fida Husain" all find the same one. */
-async function findMaker(name) {
+async function findMaker(name, house) {
   const w = nameWords(name).filter((x, i) => i || x !== 'the');
   const core = w.filter(x => !NAME_SUFFIX.has(x));
   if (!core.length || /^(unknown|unidentified|anonymous|various|attributed)/.test(w[0])) return null;
+  const from = (f, p) => p && { ...p, _: f._ };
   const last = core[core.length - 1], file = await lotFile(last);
   if (!file) return null;
+  if (house) return from(file, file.a.find(p => p.b && p.k[0].startsWith(core.join(' '))));
   const count = p => Object.values(p.l).reduce((n, l) => n + l.length, 0);
   const most = list => list.sort((a, b) => count(b) - count(a))[0] || null;
-  const some = test => file.a.filter(p => p.k.some(k => test(k.split(' '))));
-  const from = (f, p) => p && { ...p, _: f._ };
-  let hit = most(file.a.filter(p => p.k.includes(w.join(' '))));
+  const some = test => file.a.filter(p => !p.b && p.k.some(k => test(k.split(' '))));
+  let hit = most(file.a.filter(p => !p.b && p.k.includes(w.join(' '))));
   if (!hit && core.length === 1) { // a surname alone counts only when one maker clearly owns it
     const same = some(k => k[k.length - 1] === last && k.length > 1), top = most(same);
     if (top && same.every(p => p === top || count(p) * 5 <= count(top))) hit = top;
@@ -53,7 +57,7 @@ async function findMaker(name) {
   if (hit && hit.see) { const f = await lotFile(hit.see.split(' ').pop()); return from(f, f.a.find(p => p.k.includes(hit.see))); }
   if (!hit && core.length > 1) { // artists listed by one name only, such as Zarina
     const f = await lotFile(core[0]);
-    return from(f, f && f.a.find(p => p.k.includes(core[0])));
+    return from(f, f && f.a.find(p => !p.b && p.k.includes(core[0])));
   }
   return from(file, hit);
 }
@@ -66,7 +70,9 @@ const KINDS = [
   ['painting', /\boil\b|\bhuile\b|acrylic|acrylique|tempera|\bon canvas|sur toile|on panel|sur panneau|on board|on masonite|\benamel\b|household gloss|\bcanvas\b|\btoile\b|encaustic|\boel\b|\bol auf|spray ?paint|\bisorel\b|on wood|mixed media on (?:canvas|board|panel)|technique mixte sur (?:toile|panneau)/],
   ['paper', /watercolou?r|aquarelle|gouache|\bink\b|\bencre|\bpencil|crayon|charcoal|fusain|\bpastel|graphite|\bchalk|\bpen\b|ballpoint|felt-tip|feutre|drawing|dessin|sur papier|on paper|\bcollage|sanguine|lavis|\bwash\b|on card|marker|plume|mine de plomb/],
 ];
-const wordKind = s => (KINDS.find(([, re]) => re.test(s)) || [''])[0];
+// "acrylic and silkscreen ink on canvas" is a Warhol painting, not a print
+const INKED = /(?:silk-?screen ink|acrylic|\boil\b|spray paint|polymer paint)[^.;]*\b(?:canvas|linen|panel)\b/, PRINTED = /lithograph|giclee|print(?:ed)? in|digital print|offset|poster|linen-backed/;
+const wordKind = s => (INKED.test(s) && !PRINTED.test(s) ? 'painting' : (KINDS.find(([, re]) => re.test(s)) || [''])[0]);
 const PAPER = /\b(?:on|sur) (?:\w+ ){0,3}?(?:paper|papier|card)\b/, LAID = /laid (?:down )?on (?:canvas|board|panel)|maroufle/;
 function mediumKind(m) { // paint on paper is a work on paper; oil on paper laid on canvas is a painting
   const k = wordKind(m);
@@ -125,14 +131,32 @@ function likeLots(maker, d) {
   const pool = all.filter(x => maker.b ? x.same : kind ? x.kind === kind : x.kind !== 'after');
   if (!pool.length) return null;
   pool.sort((a, b) => b.same - a.same || (a.same ? b.score - a.score : 0) || NO_TITLE.test(foldText(a.l[0])) - NO_TITLE.test(foldText(b.l[0])) || b.l[10].localeCompare(a.l[10]) || b.usd - a.usd);
-  const v = pool.map(x => x.usd).sort((a, b) => a - b);
+  const sorted = list => list.map(x => x.usd).sort((a, b) => a - b), v = sorted(pool), same = maker.b ? [] : sorted(pool.filter(x => x.same));
+  const at = q => Math.round(quantile(v, q));
   return {
-    maker: maker.n, kind, n: v.length, from, to, low: Math.round(quantile(v, .25)), mid: Math.round(quantile(v, .5)), high: Math.round(quantile(v, .75)),
+    maker: maker.n, house: !!maker.b, kind, n: v.length, from, to, mid: at(.5), most: [at(.15), at(.85)],
+    same: same.length ? Math.round(quantile(same, .5)) : null, // median of the same title
     prices: (v.length > 48 ? Array.from({ length: 48 }, (_, i) => quantile(v, i / 47)) : v).map(Math.round),
     rows: pool.slice(0, 6).map(({ l, usd, same }) => ({
-      title: l[0], medium: l[1], size: l[3] && l[4] ? `${l[3]} × ${l[4]} cm` : '', cur: l[6], price: l[7], date: l[10], house: houses[l[11]][0], url: houses[l[11]][1] + l[12], usd: Math.round(usd), same: !!same,
+      title: l[0], medium: l[1], size: l[3] && l[4] ? `${l[3]} × ${l[4]} cm` : '', cur: l[6], price: l[7], date: l[10], house: houses[l[11]][0], url: houses[l[11]][1] + l[12], usd: Math.round(usd), same: !maker.b && !!same,
     })),
   };
+}
+async function soldFor(d) {
+  const art = evKind(d) === 'artwork';
+  const name = art ? d.artist : (foldText([d.brand, d.name].join(' ')).match(HOUSES) || [])[0];
+  const maker = name && await findMaker(art ? name : HOUSE_NAME[name] || name, !art);
+  return maker ? likeLots(maker, d) : null;
+}
+/* The estimate, moved toward those prices. Tested on 214 lots whose sale price was known and hidden from the estimate
+   (README, "How good is the estimate"): the AI alone ran high and was too sure of itself, and half to double this
+   figure held the real price 6 times in 10. */
+function priceFromSales(d, s) {
+  const known = s.house || (s.kind && /^(original|limited_edition_print)$/.test(d.art_form || ''));
+  if (!known || (s.n < 2 && !s.same)) return null;
+  const sold = Math.log(s.same || s.mid), w = d.est_value_usd > 0 ? (s.house ? .5 : .75) : 1;
+  const est = Math.exp(w * sold + (1 - w) * Math.log(d.est_value_usd || 1));
+  return { est, low: est / 2, high: est * 2 };
 }
 
 /* 2. Sale sentences in the artist's own Wikipedia article (text CC BY-SA 4.0), shown as written and linked. */
@@ -141,9 +165,9 @@ const MONEY = (() => {
   const num = '\\d[\\d,]*(?:\\.\\d+)?', many = '(?:million|billion|crores?|lakhs?|lacs?|thousand|mn|bn|m|k|cr)';
   const sign = '(?:US ?\\$|HK\\$|A\\$|AU\\$|CA\\$|C\\$|S\\$|\\$|£|€|₹|¥|(?:USD|HKD|GBP|EUR|INR|CHF|RMB)\\s?|Rs\\.?\\s?)';
   const word = '(?:US dollars|Hong Kong dollars|dollars|pounds sterling|pounds|euros|(?:Indian )?rupees|Swiss francs|HKD|USD|GBP|EUR|INR|CHF)';
-  return `(?:${sign}\\s?${num}(?:\\s?${many}\\b)?|${num}\\s(?:${many}\\s)?${word}\\b)`;
+  return `(?:${sign}\\s?${num}(?:\\s{0,2}${many}\\b)?|${num}\\s(?:${many}\\s)?${word}\\b)`;
 })();
-const SOLD_FOR = new RegExp('\\b(?:re-?sold|sold|auctioned|fetch(?:ed|ing)|reali[sz]ed|went for|bought|purchased|acquired|achieved|brought|changed hands|hammered|knocked down|sale of|auction record|record price|world record|highest price)\\b([^;]{0,150}?)(' + MONEY + ')', 'i');
+const SOLD_FOR = new RegExp('\\b(?:re-?sold|sold|auctioned|fetch(?:ed|ing)|reali[sz]ed|went for|bought|purchased|acquired|achieved|brought|changed hands|hammered|knocked down|sale (?:of|at)|auction record|record price|world record|highest price)\\b([^;]{0,150}?)(' + MONEY + ')', 'i');
 const NOT_A_SALE = /\b(copies|box office|grossed|salary|damages|fined|lawsuit|sued|tickets|ransom|net worth|scholarship|worth of|expected to (?:sell|fetch|reach|bring)|house|mansion|apartment|penthouse|residence|villa|real estate|property|sq ?ft|square (?:feet|foot)|per year|annual(?:ly)?|commission(?:ed)?|works? (?:were|was) selling for)\b/i;
 const NOT_PAID = /\b(estimate|estimated|expected|asking|to raise|insured|valued at|budget|prize|grant|debt|tax|rent|reserve)\b/i;
 function saleSentences(text) {
@@ -172,5 +196,35 @@ async function wikiArtist(name) {
     const near = ((found && found.query && found.query.search) || []).map(x => x.title).find(x => samePerson(nameWords(x.replace(/\(.*\)/, '')), nameWords(name), true));
     p = near ? await ask(near) : null;
   }
-  return fits(p) ? { title: p.title, about: p.description, url: 'https://en.wikipedia.org/wiki/' + enc(p.title.replace(/ /g, '_')), sales: saleSentences(p.extract || '') } : null;
+  return fits(p) ? { url: 'https://en.wikipedia.org/wiki/' + enc(p.title.replace(/ /g, '_')), sales: saleSentences(p.extract || '') } : null;
+}
+
+/* 3. What to list beside the lots: sales reported in the press (data/reported.json) and on Wikipedia. */
+async function reportedFor(d, most) {
+  const print = d.art_form === 'limited_edition_print', name = nameWords(d.artist);
+  const [press, wp] = await Promise.all([mkJson('data/reported.json' + ASSET_V).catch(() => null), wikiArtist(d.artist).catch(() => 'failed')]);
+  const rows = [];
+  // a record for a painting says nothing about a print
+  if (press && !print) for (const [artist, other, work, kind, price, date, house, source, url] of press.sales) {
+    if ([artist, ...other].some(n => samePerson(nameWords(n), name, true)))
+      rows.push({ source, title: work, sub: [kind, house, date && shortMonth(date)].filter(Boolean).join(', '), amountText: price, url });
+  }
+  if (wp && wp !== 'failed') {
+    // not a sale that the press rows already give
+    const listed = rows.map(r => keyWords(r.title).filter(w => !/^\d+$/.test(w)));
+    const again = x => { const has = keyWords(x.text); return listed.some(ws => ws.length && ws.every(w => has.includes(w))); };
+    const told = wp.sales.filter(x => !again(x) && (!print || /\b(print|edition|lithograph|etching|screen ?print|serigraph|woodblock|poster)s?\b/i.test(x.text)));
+    for (const x of told.slice(0, rows.length ? 1 : 2)) rows.push({ source: 'Wikipedia', title: x.text, quote: true, amountText: x.amount, url: wp.url });
+  }
+  return { rows: rows.slice(0, most), failed: wp === 'failed' ? ['Wikipedia'] : [] };
+}
+const shortMonth = s => (s.length === 4 ? s : new Date(s.slice(0, 7) + '-15').toLocaleDateString(undefined, { month: 'short', year: 'numeric' }));
+
+/* 4. Rolex: the median asking price by reference number. */
+async function rolexRows(d) {
+  if (!/rolex/i.test(d.brand || d.name || '')) return [];
+  const j = await mkJson('data/rolex.json' + ASSET_V);
+  const words = String([d.model_number, d.variant, d.name].join(' ')).toUpperCase().split(/[^A-Z0-9]+/);
+  const ref = j && words.find(w => j.refs[w]);
+  return ref ? [{ source: 'Timepiece Hunter', title: `Rolex ${j.refs[ref][0]} ${ref}`, sub: `${t('ev_asking')}, ${j.refs[ref][2]} ${t('ev_listings')}, ${shortMonth(j.date)}`, usd: j.refs[ref][1], url: 'https://timepiecehunter.com' }] : [];
 }
