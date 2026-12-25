@@ -191,7 +191,6 @@ const I18N = {
     ev_ambiguous: 'More than one printing matches this card, so no single price is set. Open a row to see which one is yours.',
     ev_range: 'Matching records', ev_use: 'Use as my value', ev_used: 'Value set from market evidence',
     ev_failed: 'Could not reach:', ev_lookup: 'Look up', ev_this_work: 'Sales of this work',
-    mk_title: 'Collectible cards', mk_updated: 'Market prices, updated', mk_note: 'TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.',
     import_records: 'Import price records', import_records_sub: 'CSV with title or artist, price, and optionally currency and year. Stays in this browser.',
     remove_records: 'Remove price records', records_none: 'No price records to remove', records_removed: 'Price records removed',
     records_added: 'price records ready', records_skipped: 'rows without a price skipped', records_norate: 'no exchange rate for', records_bad: 'That CSV needs a price column and a title or artist column',
@@ -256,7 +255,7 @@ const I18N = {
     about_same: 'About the same price',
     scan_failed: 'The scan did not work. Please try again.',
     home_title: 'What is it worth?',
-    recent: 'Recent scans',
+    ex_title: 'Explore', ex_scan: 'Scan one like this', recent: 'Recent scans',
     see_all: 'See all',
     history_empty_title: 'No scans yet',
     assets_empty_title: 'Nothing saved yet',
@@ -334,7 +333,6 @@ const I18N = {
     ev_ambiguous: 'इस कार्ड की एक से ज़्यादा छपाई मिलती है, इसलिए एक दाम तय नहीं किया गया। अपनी छपाई देखने के लिए कोई पंक्ति खोलें।',
     ev_range: 'मिलते रिकॉर्ड', ev_use: 'मेरा मूल्य बनाएँ', ev_used: 'मूल्य बाज़ार के प्रमाण से लिया गया',
     ev_failed: 'इन तक पहुँच नहीं हुई:', ev_lookup: 'खोजें', ev_this_work: 'इस कृति की बिक्री',
-    mk_title: 'संग्रहणीय कार्ड', mk_updated: 'बाज़ार मूल्य, अपडेट', mk_note: 'TCGplayer के बाज़ार मूल्य, TCGdex और Scryfall से। स्रोत के लिए कार्ड पर टैप करें।',
     import_records: 'मूल्य रिकॉर्ड आयात करें', import_records_sub: 'CSV जिसमें शीर्षक या कलाकार, मूल्य, और चाहें तो मुद्रा व वर्ष हो। इसी ब्राउज़र में रहता है।',
     remove_records: 'मूल्य रिकॉर्ड हटाएँ', records_none: 'हटाने के लिए कोई मूल्य रिकॉर्ड नहीं', records_removed: 'मूल्य रिकॉर्ड हटा दिए गए',
     records_added: 'मूल्य रिकॉर्ड तैयार', records_skipped: 'बिना मूल्य की पंक्तियाँ छोड़ी गईं', records_norate: 'इस मुद्रा की विनिमय दर नहीं मिली:', records_bad: 'CSV में मूल्य का कॉलम और शीर्षक या कलाकार का कॉलम चाहिए',
@@ -402,7 +400,7 @@ const I18N = {
     about_same: 'लगभग यही कीमत',
     scan_failed: 'स्कैन नहीं हो पाया। कृपया फिर कोशिश करें।',
     home_title: 'इसकी कीमत क्या है?',
-    recent: 'हाल के स्कैन',
+    ex_title: 'खोजें', ex_scan: 'ऐसी चीज़ स्कैन करें', recent: 'हाल के स्कैन',
     see_all: 'सभी देखें',
     history_empty_title: 'अभी कोई स्कैन नहीं',
     assets_empty_title: 'अभी कुछ सहेजा नहीं गया',
@@ -731,6 +729,10 @@ function renderDemo() {
       <span class="demo-chip">${esc(it.name)} <b>≈ ${fmtMoney(it.usd)}</b></span>
     </span>`).join('') + '<span class="demo-line"></span>';
 }
+/* Explore's code and words load after Home has painted */
+function renderExplore() {
+  if ($('exploreBlock')) loadScript('explore.js').then(() => drawExplore()).catch(() => {});
+}
 function renderHome() {
   if (!$('ovPortfolio')) return;
   if ($('homeDemo').dataset.cur !== settings.currency) { renderDemo(); $('homeDemo').dataset.cur = settings.currency; }
@@ -744,7 +746,7 @@ function renderHome() {
   $('ovPortfolio').textContent = fmtShort(total);
   $('ovAssets').textContent = String(items.length);
   $('ovScans').textContent = String(historyItems.length);
-  renderMarket();
+  renderExplore();
 }
 function enterAsGuest() {
   user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' };
