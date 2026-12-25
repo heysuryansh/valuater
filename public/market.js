@@ -361,10 +361,10 @@ function evidenceHtml(rec) {
     ${head}
     ${evList(own)}
     ${m ? `<div class="ev-sum"><span>${t('ev_range')} <b>${m.n === 1 ? fmtMoney(m.mid) : fmtMoney(m.low) + ' – ' + fmtMoney(m.high)}</b></span>
-      <button class="btn-ghost ev-use" type="button" data-ev-use="${m.mid}">${t('ev_use')}</button></div>` : ''}
+      ${rec.readOnly ? '' : `<button class="btn-ghost ev-use" type="button" data-ev-use="${m.mid}">${t('ev_use')}</button>`}</div>` : ''}
     ${ev.sold ? soldHtml(rec) : ''}
     ${evList(found)}
-    ${marketPrice(rec) && rec.customValueUsd == null ? `<button class="btn-ghost ev-use" type="button" data-ev-price>${t('ev_apply')}</button>` : ''}
+    ${!rec.readOnly && marketPrice(rec) && rec.customValueUsd == null ? `<button class="btn-ghost ev-use" type="button" data-ev-price>${t('ev_apply')}</button>` : ''}
     ${told.length ? `<h4 class="ev-h">${t('ev_reported')}</h4>${evList(told)}<p class="ev-note">${t('ev_reported_note')}</p>` : ''}
     ${!priced && !busy && !failed.length ? `<p class="ev-note">${t(d.art_form === 'reproduction' ? 'ev_repro' : 'ev_none')}</p>` : ''}
     ${kind === 'trading_card' && found.length && !found.some(r => r.comparable) ? `<p class="ev-note">${t('ev_ambiguous')}</p>` : ''}
