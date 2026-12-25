@@ -116,11 +116,16 @@
             <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
         </div>
-        <div id="marketBlock" hidden>
-          <div class="carousel-head"><h3 data-i18n="mk_title">Collectible cards</h3><span id="marketWhen"></span></div>
-          <div class="carousel" id="marketRow"></div>
-          <p class="mk-note" data-i18n="mk_note">TCGplayer market prices through TCGdex and Scryfall. Tap a card for its source.</p>
-        </div>
+        <section id="exploreBlock" aria-labelledby="exTitle">
+          <div class="carousel-head"><h3 id="exTitle" data-i18n="ex_title">Explore</h3><span id="exWhen"></span></div>
+          <div class="cat-chips" id="exChips" role="radiogroup" aria-labelledby="exTitle"></div>
+          <div class="carousel ex-row" id="exRow" aria-live="polite"><div class="sim-card ex-skel" aria-hidden="true"><div class="sim-img"></div></div><div class="sim-card ex-skel" aria-hidden="true"><div class="sim-img"></div></div><div class="sim-card ex-skel" aria-hidden="true"><div class="sim-img"></div></div></div>
+          <p class="mk-note" id="exNote"></p>
+          <div class="ex-next">
+            <button class="btn btn-ghost btn-sm" id="exScanBtn" type="button" data-i18n="ex_scan">Scan one like this</button>
+            <button class="btn btn-ghost btn-sm" id="exAskBtn" type="button"></button>
+          </div>
+        </section>
         <div id="recentBlock" hidden>
           <div class="sec-head"><h3 data-i18n="recent">Recent scans</h3><button class="link-btn" data-view-link="historyView" type="button" data-i18n="see_all">See all</button></div>
           <ul id="recentList" class="history-list"></ul>

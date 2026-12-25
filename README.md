@@ -15,7 +15,7 @@ Point your camera at a collectible, an artwork or any product. Valuater names it
 | **Sample result** | Open a complete saved result: identity, value, range, trend, similar items | Nothing |
 | **Scan** | Use the camera or upload a photo, then identify it | Nothing |
 | **Market evidence** | Under the value, see what backs it: what the artist's works sold for at auction, sales reported in the press, live prices for five card games, and your own price records. Every price names its source and links to it | Nothing |
-| **Card prices on Home** | Browse well-known trading cards with current market prices | Nothing |
+| **Explore** | Browse 18 kinds of collectibles on Home: five card games with live market prices, the highest auction prices for paintings, prints, photographs, sculpture, watches, handbags, jewellery and whisky, and AI estimates for sneakers, coins, comics, LEGO and vinyl. Every item shows a price and links to its source. Each kind offers a next step: scan one like it, or ask about it | Nothing |
 | **Price records** | Import a price list or past sales as CSV. Matching rows appear first on a result and can set its value | A CSV file |
 | **Barcode check** | A barcode in the photo is read on your device and checked against open product databases | Nothing extra |
 | **AI chat** | Describe an item or attach a photo and ask about it | Nothing |
@@ -46,6 +46,8 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 | Newspapers, art magazines and auction houses | 68 reported sales by 55 artists, mostly Indian, each linked to the page it was read on | Facts, with links |
 | Wikipedia | Sentences about sales in the artist's own article | CC BY-SA 4.0 |
 | TCGdex, Scryfall, YGOPRODeck, Lorcast, OPTCG API | Market prices of Pokémon, Magic, Yu-Gi-Oh!, Lorcana and One Piece cards | Free public APIs |
+| Google Gemini | Explore only: estimates for sneakers, coins, comics, LEGO and vinyl, made once in December 2026 and marked "AI estimate". Each links to sold listings on eBay so you can check it | Estimates, not sales |
+| Wikimedia Commons | Explore only: free pictures of a model or a work, marked "Illustration" | Public domain, CC0, CC BY, CC BY-SA, credited in the data README |
 | [Timepiece Hunter](https://timepiecehunter.com) | Median asking price of 159 Rolex references | CC BY 4.0 |
 | Your CSV | Your price list or past sales | Stays in your browser |
 
@@ -101,13 +103,15 @@ The app carries the same list on its own [privacy page](https://valuater.vercel.
 - **A barcode number**, when one is found, goes to open product databases.
 - **Names of similar items** go to Wikipedia, Wikimedia Commons and Openverse to fetch a photo. An item with no photo is left out.
 - **Trading card names** go to TCGdex, Scryfall, YGOPRODeck, Lorcast or OPTCG API for market prices, and **artist names** go to Wikipedia for reported sales. Sold lots, press reports and Rolex prices are files on Valuater's own address, so that lookup tells no one else. Price records you import (CSV) stay in this browser.
-- **Nothing else.** History, collections, settings and the key are stored only in your browser. The exchange rate and the Inter Tight font are fetched without any of your data.
+- **Nothing else.** History, collections, settings and the key are stored only in your browser. The exchange rate, the Inter Tight font and what Explore shows on Home (card prices and pictures) are fetched without any of your data.
 
 ## Known limits
 
 - Values are AI estimates, not appraisals. Do not buy, sell or insure on them alone.
 - The sold prices are for other works by the same artist, not for the one in your photo. Size, date, condition and provenance can move a price far outside the range.
 - Card prices cover Pokémon, Magic, Yu-Gi-Oh!, Lorcana and One Piece, for ungraded cards.
+- In Explore, sneakers, coins, comics, LEGO and vinyl show AI estimates, not sale prices. Coins and vinyl can move to real prices from Numista and Discogs once free keys for them are added.
+- In Explore, a picture marked "Illustration" shows the model or the work, not the item that was sold. Yu-Gi-Oh! cards and most artworks show a name card with no picture, because no free picture may be used.
 - Scans share one free Gemini quota. When it runs out for the day, scans fail until it resets or you add your own key.
 - Checked in Chrome. Safari and Firefox are not yet tested.
 - The camera needs a secure (https) page and your permission. Uploading a photo always works.

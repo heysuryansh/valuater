@@ -1,7 +1,7 @@
 /* Market evidence: named public sources, and the user's own price records, behind an estimate.
    Loaded before app.js; everything here runs later and uses app.js helpers ($, esc, t, fmtMoney, fx, load, save).
    The sold lots and the artist lookups are in sales.js, which loads on the first scan that needs them. */
-const MK = { cards: 'pl_mk_cards', records: 'pl_records', eur: 'pl_eur' };
+const MK = { records: 'pl_records', eur: 'pl_eur' };
 const MK_TTL = 12 * 60 * 60 * 1000;
 const enc = encodeURIComponent;
 
@@ -388,38 +388,3 @@ document.addEventListener('click', e => {
   renderHome();
   toast(t('ev_used'));
 });
-
-/* ---------- Home: well-known cards with live market prices ---------- */
-const MARKET_POKEMON = ['base1-4', 'base1-2', 'base1-15', 'base1-10', 'base1-58'];
-const MARKET_MAGIC = '(!"Black Lotus" or !"Underground Sea" or !"Gaea\'s Cradle" or !"The One Ring" or !"Mana Crypt") usd>0';
-let marketLoading = false;
-async function fetchMarket() {
-  const [poke, magic] = await Promise.all([
-    Promise.all(MARKET_POKEMON.map(id => pokemonRow(id, true).catch(() => null))),
-    mkJson('https://api.scryfall.com/cards/search?order=usd&dir=desc&q=' + enc(MARKET_MAGIC)).catch(() => null),
-  ]);
-  const p = poke.filter(Boolean).map(r => ({ name: r.title, sub: 'Pokémon · ' + r.setName, usd: r.usd, img: r.img, url: r.url }));
-  const m = ((magic && magic.data) || []).filter(c => c.image_uris).map(c => ({ name: c.name, sub: 'Magic · ' + c.set_name, usd: parseFloat(c.prices.usd), img: c.image_uris.small, url: c.scryfall_uri }));
-  const out = [];
-  for (let i = 0; i < Math.max(p.length, m.length); i++) { if (p[i]) out.push(p[i]); if (m[i]) out.push(m[i]); }
-  return out;
-}
-function renderMarket() {
-  const block = $('marketBlock');
-  if (!block) return;
-  const c = load(MK.cards, null);
-  if (c && c.items && c.items.length) {
-    block.hidden = false;
-    $('marketRow').innerHTML = c.items.map(it => `
-      <a class="sim-card mk-card" href="${esc(it.url)}" target="_blank" rel="noopener">
-        <div class="sim-img" style="background-image:url(&quot;${esc(it.img)}&quot;)"></div>
-        <div class="sim-body"><strong>${esc(it.name)}</strong><span class="sim-brand">${esc(it.sub)}</span><span class="sim-price">${fmtMoney(it.usd)}</span></div>
-      </a>`).join('');
-    $('marketWhen').textContent = t('mk_updated') + ' ' + new Date(c.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  }
-  if ((!c || Date.now() - c.ts > MK_TTL) && !marketLoading && navigator.onLine !== false) {
-    marketLoading = true;
-    fetchMarket().then(items => { if (items.length >= 4) { save(MK.cards, { ts: Date.now(), items }); renderMarket(); } })
-      .catch(() => {}).finally(() => { setTimeout(() => { marketLoading = false; }, 60000); });
-  }
-}
