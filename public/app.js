@@ -9,7 +9,7 @@
    visible to anyone reading the page source. Recommended: each signed-in user
    pastes their own free key in Settings. */
 const CONFIG = {
-  GOOGLE_CLIENT_ID: '197619015271-q99g9t2sq273qbop8qf8d6tn44n5dfrs.apps.googleusercontent.com',
+  GOOGLE_CLIENT_ID: '1095184874215-s0opn131es9ugg30c0701s7dqs0jtfce.apps.googleusercontent.com',
   GEMINI_API_KEY: '',
   // Interim fallback key, base64-encoded to keep it out of plain view-source.
   // NOTE: this is obfuscation, not security. The real protection is USE_PROXY:
