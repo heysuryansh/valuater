@@ -28,6 +28,9 @@ const PROXY_PATH = '/.netlify/functions/gemini';
    Anywhere else (GitHub Pages, a local file server) the app stands alone:
    no sign-in, and scans use the visitor's own Gemini key, kept in this browser. */
 const HOSTED = /(^|\.)netlify\.app$|(^|\.)valuater\.app$/.test(location.hostname);
+/* Addresses where a visitor first chooses Google Sign-In or Skip, and AI scan and chat need the sign-in.
+   Each must be listed as an authorised JavaScript origin of the OAuth client. Previews and local copies open as a guest. */
+const GATED = HOSTED || /^(valuater\.vercel\.app|heysuryansh\.github\.io)$/.test(location.hostname);
 
 /* ---------- constants ---------- */
 // Heavy scripts load when first needed, not with the page. They carry the page's own build stamp.
@@ -129,7 +132,7 @@ const I18N = {
     scan_title: 'Scan', chat_title: 'Ask Valuater',
     
     welcome_sub: 'Point your camera at anything you collect. See its name, its value and how the price has moved.',
-    guest_sub: 'Browse freely. Sign in with Google to unlock AI scan and chat.',
+    guest_sub: 'Browse freely. Sign in with Google to unlock AI scan and chat.', guest_locked: 'Not signed in. AI scan and chat need sign-in.',
     vp_idle: 'Point your camera at an item.<br>You get its name and value in seconds.',
     turn_on_camera: 'Turn on camera', upload_instead: 'Upload a photo instead', try_again: 'Try again',
     retake: 'Retake', 
@@ -151,7 +154,7 @@ const I18N = {
     theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'Auto', language: 'Language', language_sub: 'App and AI responses',
     data_section: 'Your data', export_history: 'Export history', clear_history: 'Clear history',
     sign_out: 'Sign out', sign_in_google: 'Sign in with Google',
-    about_note: 'Valuater v3.0 · Values are estimates, not financial advice. No account: history, collections and settings stay in this browser. A photo you scan is sent to Google Gemini to identify it.',
+    about_note: 'Valuater v3.0 · Values are estimates, not financial advice. Your history, collections and settings stay in this browser, signed in or not. A photo you scan is sent to Google Gemini to identify it.',
     save_to_assets: 'Save to Assets', in_assets: 'In Assets',
     market_value: 'Current market value (est.)', your_valuation: 'Your valuation', value_label: 'Value',
     form_label: 'This work is', form_original: 'Original', form_edition: 'Edition', form_copy: 'Reproduction',
@@ -272,7 +275,7 @@ const I18N = {
     scan_title: '\u0938\u094d\u0915\u0948\u0928', chat_title: '\u0935\u0948\u0932\u094d\u092f\u0942\u090f\u091f\u0930 \u0938\u0947 \u092a\u0942\u091b\u0947\u0902',
     
     welcome_sub: 'जो भी आप संग्रह करते हैं, उस पर कैमरा रखें। उसका नाम, कीमत और कीमत का उतार-चढ़ाव देखें।',
-    guest_sub: '\u092c\u0947\u091d\u093f\u091d\u0915 \u0926\u0947\u0916\u0947\u0902\u0964 \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964',
+    guest_sub: '\u092c\u0947\u091d\u093f\u091d\u0915 \u0926\u0947\u0916\u0947\u0902\u0964 \u090f\u0906\u0908 \u0938\u094d\u0915\u0948\u0928 \u0914\u0930 \u091a\u0948\u091f \u0915\u0947 \u0932\u093f\u090f Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964', guest_locked: 'साइन इन नहीं हैं। एआई स्कैन और चैट के लिए साइन इन ज़रूरी है।',
     vp_idle: 'वस्तु पर कैमरा रखें।<br>कुछ ही सेकंड में नाम और कीमत मिलेगी।',
     turn_on_camera: '\u0915\u0948\u092e\u0930\u093e \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', upload_instead: '\u092b\u094b\u091f\u094b \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902', try_again: '\u092b\u093f\u0930 \u0938\u0947 \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902',
     retake: '\u0926\u094b\u092c\u093e\u0930\u093e \u0932\u0947\u0902', 
@@ -294,7 +297,7 @@ const I18N = {
     theme_light: '\u0932\u093e\u0907\u091f', theme_dark: '\u0921\u093e\u0930\u094d\u0915', theme_auto: '\u0911\u091f\u094b', language: '\u092d\u093e\u0937\u093e', language_sub: '\u0910\u092a \u0914\u0930 \u090f\u0906\u0908 \u091c\u0935\u093e\u092c\u094b\u0902 \u0915\u0940 \u092d\u093e\u0937\u093e',
     data_section: 'आपका डेटा', export_history: 'इतिहास निर्यात करें', clear_history: '\u0907\u0924\u093f\u0939\u093e\u0938 \u0938\u093e\u095e \u0915\u0930\u0947\u0902',
     sign_out: '\u0938\u093e\u0907\u0928 \u0906\u0909\u091f', sign_in_google: 'Google \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902',
-    about_note: 'Valuater v3.0 · मूल्य अनुमान हैं, वित्तीय सलाह नहीं। कोई खाता नहीं: इतिहास, संग्रह और सेटिंग इसी ब्राउज़र में रहते हैं। स्कैन की गई फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है।',
+    about_note: 'Valuater v3.0 · मूल्य अनुमान हैं, वित्तीय सलाह नहीं। साइन इन हों या नहीं, आपका इतिहास, संग्रह और सेटिंग इसी ब्राउज़र में रहते हैं। स्कैन की गई फ़ोटो पहचान के लिए Google Gemini को भेजी जाती है।',
     save_to_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902 \u0938\u0939\u0947\u091c\u0947\u0902', in_assets: '\u0938\u0902\u092a\u0924\u094d\u0924\u093f \u092e\u0947\u0902',
     market_value: '\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u092c\u093e\u095b\u093e\u0930 \u092e\u0942\u0932\u094d\u092f (\u0905\u0928\u0941\u092e\u093e\u0928\u093f\u0924)', your_valuation: '\u0906\u092a\u0915\u093e \u092e\u0942\u0932\u094d\u092f\u093e\u0902\u0915\u0928', value_label: '\u092e\u0942\u0932\u094d\u092f',
     form_label: 'यह कृति है', form_original: 'मूल', form_edition: 'सीमित संस्करण', form_copy: 'प्रतिकृति',
@@ -693,10 +696,10 @@ function enterApp() {
   $('avatarImg').src = user.picture || avatarFallback(user.name);
   $('settingsAvatar').src = user.picture || avatarFallback(user.name);
   $('settingsName').textContent = user.name;
-  $('settingsEmail').textContent = !isGuest() ? user.email : HOSTED ? 'Not signed in — AI features locked' : t('static_account');
-  $('accountCard').hidden = isGuest() && !HOSTED; // a guest on the static site has no account to show
+  $('settingsEmail').textContent = !isGuest() ? user.email : GATED ? t('guest_locked') : t('static_account');
+  $('accountCard').hidden = isGuest() && !GATED; // a guest on the static site has no account to show
   $('signOutBtn').hidden = isGuest();
-  $('signInBtn').hidden = !isGuest() || !HOSTED;
+  $('signInBtn').hidden = !isGuest() || !GATED;
   const showCfg = isSetupMode() && !isGuest();
   $('apiKeyCard').hidden = HOSTED && !showCfg;
   $('clientIdCard').hidden = !HOSTED || !showCfg;
@@ -704,7 +707,7 @@ function enterApp() {
   showView('homeView');
 }
 function updateWelcome() {
-  const guestLocked = isGuest() && HOSTED;
+  const guestLocked = isGuest() && GATED;
   $('welcomeSub').textContent = t(guestLocked ? 'guest_sub' : (effApiKey() || PROXY_URL || HOSTED) ? 'welcome_sub' : 'static_sub');
 }
 /* One row of a scan list; History, My Assets and Home's recent scans share it. */
@@ -747,7 +750,7 @@ function renderHome() {
   renderMarket();
 }
 function enterAsGuest() {
-  user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' };
+  user = { guest: true, chose: true, name: 'Guest', email: '', picture: '', sub: 'guest' }; // chose: Skip was their own choice
   save(LS.user, user);
   enterApp();
   toast(t('toast_guest'));
@@ -761,7 +764,7 @@ function openSample() {
 }
 /* Gate for AI features. Returns true when the caller should stop. */
 function aiGate() {
-  if (isGuest() && HOSTED) {
+  if (isGuest() && GATED) {
     toast(t('sign_in_ai'));
     user = null;
     localStorage.removeItem(LS.user);
@@ -2544,12 +2547,13 @@ async function init() {
   $('settingsClientId').value = settings.clientId || '';
   refreshFx();
 
-  if (HOSTED) {
+  if (GATED) {
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
     document.head.appendChild(s);
   }
-  if (!user && !HOSTED) { user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' }; save(LS.user, user); }
+  if (GATED && user && user.guest && !user.chose) user = null; // made a guest before the choice existed: ask once
+  if (!user && !GATED) { user = { guest: true, name: 'Guest', email: '', picture: '', sub: 'guest' }; save(LS.user, user); }
   if (user) enterApp(); else showAuth();
 }
 document.addEventListener('DOMContentLoaded', init);
