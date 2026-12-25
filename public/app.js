@@ -125,7 +125,7 @@ const I18N = {
     
     static_account: 'No account. Your history and settings stay in this browser.',
     sample_card: 'See a sample result', sample_card_sub: 'A full result, before you scan',
-    sample_note: 'Sample result: a real scan from {date}, saved as it came. Values are estimates, not appraisals.', sample_print: 'Art print', sample_watch: 'Watch', sample_coin: 'Coin', sample_tcard: 'Trading card',
+    sample_note: 'Sample result: a real scan from {date}{note}. Values are estimates, not appraisals.', sample_told: ', after telling the AI “{n}”', sample_print: 'Art print', sample_watch: 'Watch', sample_coin: 'Coin', sample_tcard: 'Trading card',
     shared_note: 'Shared with you: someone’s scan from {date}. The photo is not included. Values are estimates, not appraisals.', share: 'Share',
     ins_title: 'For insurance', ins_paid: 'What you paid', ins_when: 'Bought on', ins_receipt: 'Receipt', ins_add: 'Add receipt photo', ins_replace: 'Replace receipt', ins_unread: 'Could not read that image', ins_make: 'Make insurance record',
     tab_home: 'Home', tab_history: 'History', tab_assets: 'Assets', tab_settings: 'Settings',
@@ -381,7 +381,7 @@ const I18N = {
     scan_hero_sub: 'या फोटो अपलोड करें',
     sample_card: 'नमूना परिणाम देखें',
     sample_card_sub: 'स्कैन से पहले पूरा परिणाम',
-    sample_note: 'नमूना परिणाम: {date} का असली स्कैन, जैसा मिला वैसा ही सहेजा हुआ। मूल्य अनुमान हैं, आधिकारिक मूल्यांकन नहीं।', sample_print: 'आर्ट प्रिंट', sample_watch: 'घड़ी', sample_coin: 'सिक्का', sample_tcard: 'ट्रेडिंग कार्ड',
+    sample_note: 'नमूना परिणाम: {date} का असली स्कैन{note}। मूल्य अनुमान हैं, आधिकारिक मूल्यांकन नहीं।', sample_told: ', AI को यह बताने के बाद: “{n}”', sample_print: 'आर्ट प्रिंट', sample_watch: 'घड़ी', sample_coin: 'सिक्का', sample_tcard: 'ट्रेडिंग कार्ड',
     shared_note: 'आपके साथ साझा किया गया: किसी का {date} का स्कैन। फ़ोटो शामिल नहीं है। मूल्य अनुमान हैं, आधिकारिक मूल्यांकन नहीं।', share: 'साझा करें',
     ins_title: 'बीमा के लिए', ins_paid: 'आपने कितना दिया', ins_when: 'कब खरीदा', ins_receipt: 'रसीद', ins_add: 'रसीद की फ़ोटो जोड़ें', ins_replace: 'रसीद बदलें', ins_unread: 'वह तस्वीर पढ़ी नहीं जा सकी', ins_make: 'बीमा रिकॉर्ड बनाएँ',
     search_assets_ph: 'संपत्ति खोजें…',
@@ -1726,7 +1726,7 @@ function renderResult(rec, { keepScroll = false } = {}) {
   const sentence = str => String(str).charAt(0).toUpperCase() + String(str).slice(1);
 
   $('resultScroll').innerHTML = `
-    ${rec.sample ? `<div class="sample-note r-full"><p>${esc(t('sample_note').replace('{date}', fmtDate(rec.ts)))}</p>
+    ${rec.sample ? `<div class="sample-note r-full"><p>${esc(t('sample_note').replace('{date}', fmtDate(rec.ts)).replace('{note}', rec.note ? t('sample_told').replace('{n}', rec.note) : ''))}</p>
       <div class="cat-chips" role="radiogroup" aria-label="${esc(t('sample_card'))}">${window.VALUATER_SAMPLES.map(x => `<button class="cat-chip" type="button" data-sample="${x.id}" role="radio" aria-checked="${x.id === rec.sample}">${t('sample_' + x.id)}</button>`).join('')}</div></div>` : ''}
     ${rec.shared ? `<p class="sample-note r-full">${esc(t('shared_note').replace('{date}', fmtDate(rec.ts)))}</p>` : ''}
     <div class="r-col">

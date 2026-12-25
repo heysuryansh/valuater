@@ -25,7 +25,7 @@ Point your camera at a collectible, an artwork or any product. Valuater names it
 | **Install** | Add it to the home screen on Android or iPhone and it opens like an app | Nothing |
 | **Currency and language** | Rupees or dollars, English or Hindi | Nothing |
 
-The samples are real saved results, not mock data. The art print is *The Starry Night* (public domain), scanned on 17 Dec 2026 with the note "museum-shop poster print, 60 x 90 cm, unframed". The other three were scanned on 25 Dec 2026 with no note. Their photos are public domain and credited in [public/data/README.md](public/data/README.md#sample-photos).
+The samples are real saved results, not mock data. The art print is *The Starry Night* (public domain), scanned on 17 Dec 2026 with the note "museum-shop poster print, 60 x 90 cm, unframed". The other three were scanned on 25 Dec 2026. The AI twice named the wrong version of the baseball card, so it was corrected once with the note "portrait card, he is not wearing a cap", the way an owner would. Their photos are public domain and credited in [public/data/README.md](public/data/README.md#sample-photos).
 
 ## Scan your own items
 
