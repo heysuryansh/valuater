@@ -260,7 +260,7 @@ function marketPrice(rec) {
 /* Moves the estimate there, and keeps what the AI said on its own. */
 function useMarketPrice(rec) {
   const p = marketPrice(rec), d = rec.data;
-  if (p) rec.data = { ...d, est_value_usd: p.est, value_low_usd: p.low, value_high_usd: p.high, ai: { est: d.est_value_usd, from: p.from || '' } };
+  if (p) rec.data = { ...d, est_value_usd: p.est, value_low_usd: p.low, value_high_usd: p.high, ai: { est: d.est_value_usd, from: p.from || '', major: !!p.major } };
   // the AI's own range for art held the real price about 1 time in 4, so on its own it gets a wider one
   else if (!d.ai && evKind(d) === 'artwork' && d.art_form !== 'reproduction' && d.est_value_usd > 0)
     rec.data = { ...d, value_low_usd: Math.min(d.value_low_usd || Infinity, d.est_value_usd / 2), value_high_usd: Math.max(d.value_high_usd || 0, d.est_value_usd * 2) };
@@ -322,7 +322,7 @@ function soldHtml(rec) {
   const what = t('ev_kinds')[s.house ? 'lot' : s.kind || 'work'][s.n === 1 ? 0 : 1].replace('{maker}', esc(s.maker));
   const rows = s.rows.map(r => ({ source: `${r.house}, ${evDay(r.date)}`, title: r.title || r.medium || s.maker, url: r.url, usd: r.usd, tag: r.same ? t('ev_same') : '',
     sub: [r.medium, r.size, new Intl.NumberFormat('en', { style: 'currency', currency: r.cur, maximumFractionDigits: 0 }).format(r.price)].filter(Boolean).join(', ') }));
-  const why = d.ai ? `${t(!d.ai.est ? 'ev_mix_none' : s.house ? 'ev_mix_half' : 'ev_mix')}${d.ai.est ? ` ${t('ev_ai_said')} ${m(d.ai.est)}.` : ''}`
+  const why = d.ai ? `${t(!d.ai.est ? 'ev_mix_none' : s.house ? 'ev_mix_half' : d.ai.major ? 'ev_mix_major' : 'ev_mix')}${d.ai.est ? ` ${t('ev_ai_said')} ${m(d.ai.est)}.` : ''}`
     : s.kind === 'after' ? t('ev_after') : s.other ? t('ev_other') : !s.house && !/^(original|limited_edition_print)$/.test(d.art_form || '') ? t('ev_unsure') : s.n < 2 ? t('ev_few') : '';
   return `<p class="ev-lead">${t('ev_lead').replace('{n}', s.n).replace('{what}', what).replace('{when}', evMonth(s.from) + ' – ' + evMonth(s.to, true))}
       ${s.n > 1 ? `${t(s.inside < s.n ? 'ev_most' : 'ev_from_to').replace('{k}', s.inside).replace('{n}', s.n)} <strong>${m(s.most[0])} – ${m(s.most[1])}</strong>${t('ev_stop')}` : ''}</p>
@@ -335,10 +335,13 @@ function soldHtml(rec) {
 function priceBasis(rec) {
   const d = rec.data, ev = rec.evidence, sold = ev && ev.sold;
   if (d.ai && d.ai.from) return t('ev_basis_card').replace('{s}', esc(d.ai.from));
+  if (d.ai && d.ai.major) return t('ev_basis_major');
   if (d.ai && sold) return t('ev_basis')[sold.n === 1 ? 0 : 1].replace('{n}', sold.n);
   return ev && !gathering.has(rec) && evKind(d) === 'artwork' && !sold && d.est_value_usd != null ? t('ev_basis_ai') : '';
 }
-const artLinks = artist => [
+const keyTitle = s => mkWords(s).some(w => !/^(untitled|sans|titre|\d+)$/.test(w)); // "Untitled, 1971" is nothing to search for
+const artLinks = ({ artist, work_title }) => [
+  ...(keyTitle(work_title) ? [[t('ev_this_work'), 'https://www.google.com/search?q=' + enc(`${artist} "${work_title}" auction sold price`)]] : []),
   ["Christie's", 'https://www.christies.com/en/search?entry=' + enc(artist) + '&page=1&sortby=relevance&tab=sold_lots'],
   ['HENI News', 'https://heni.com/news?artist=' + enc(artist)],
   ['Artsy', 'https://www.artsy.net/search?term=' + enc(artist)],
@@ -363,7 +366,7 @@ function evidenceHtml(rec) {
     ${!priced && !busy && !failed.length ? `<p class="ev-note">${t(d.art_form === 'reproduction' ? 'ev_repro' : 'ev_none')}</p>` : ''}
     ${kind === 'trading_card' && found.length && !found.some(r => r.comparable) ? `<p class="ev-note">${t('ev_ambiguous')}</p>` : ''}
     ${failed.length ? `<p class="ev-note">${t('ev_failed')} ${esc(failed.join(', '))}</p>` : ''}
-    ${art ? `<div class="ev-links"><span>${t('ev_lookup')}</span>${artLinks(d.artist).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>` : ''}
+    ${art ? `<div class="ev-links"><span>${t('ev_lookup')}</span>${artLinks(d).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>` : ''}
   </div>`;
 }
 document.addEventListener('click', e => {
