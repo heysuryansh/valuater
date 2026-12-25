@@ -50,7 +50,7 @@ That shared key has a daily free quota. If scans stop working late in the day, a
 | Wikipedia | Sentences about sales in the artist's own article | CC BY-SA 4.0 |
 | TCGdex, Scryfall, YGOPRODeck, Lorcast, OPTCG API | Market prices of Pokémon, Magic, Yu-Gi-Oh!, Lorcana and One Piece cards | Free public APIs |
 | Google Gemini | Explore only: estimates for sneakers, coins, comics, LEGO and vinyl, made once in December 2026 and marked "AI estimate". Each links to sold listings on eBay so you can check it | Estimates, not sales |
-| Wikimedia Commons | Explore only: free pictures of a model or a work, marked "Illustration" | Public domain, CC0, CC BY, CC BY-SA, credited in the data README |
+| Wikimedia Commons | Explore only: free pictures of the work, the model, the maker or the same brand, each labelled | Public domain, CC0, CC BY, CC BY-SA, credited in the data README |
 | [Timepiece Hunter](https://timepiecehunter.com) | Median asking price of 159 Rolex references | CC BY 4.0 |
 | Your CSV | Your price list or past sales | Stays in your browser |
 
@@ -114,7 +114,7 @@ The app carries the same list on its own [privacy page](https://valuater.vercel.
 - The sold prices are for other works by the same artist, not for the one in your photo. Size, date, condition and provenance can move a price far outside the range.
 - Card prices cover Pokémon, Magic, Yu-Gi-Oh!, Lorcana and One Piece, for ungraded cards.
 - In Explore, sneakers, coins, comics, LEGO and vinyl show AI estimates, not sale prices. Coins and vinyl can move to real prices from Numista and Discogs once free keys for them are added.
-- In Explore, a picture marked "Illustration" shows the model or the work, not the item that was sold. Yu-Gi-Oh! cards and most artworks show a name card with no picture, because no free picture may be used.
+- In Explore, no picture for auction and estimate items shows the exact item priced. The label says what it does show: Illustration (the same work or model), Artist, Creator, Same artist or Same brand. Most modern artworks are in copyright, so their cards show the artist. Yu-Gi-Oh! cards show a name card with no picture.
 - Scans share one free Gemini quota. When it runs out for the day, scans fail until it resets or you add your own key.
 - Checked in Chrome. Safari and Firefox are not yet tested.
 - The camera needs a secure (https) page and your permission. Uploading a photo always works.
