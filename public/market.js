@@ -322,7 +322,7 @@ function soldHtml(rec) {
   const what = t('ev_kinds')[s.house ? 'lot' : s.kind || 'work'][s.n === 1 ? 0 : 1].replace('{maker}', esc(s.maker));
   const rows = s.rows.map(r => ({ source: `${r.house}, ${evDay(r.date)}`, title: r.title || r.medium || s.maker, url: r.url, usd: r.usd, tag: r.same ? t('ev_same') : '',
     sub: [r.medium, r.size, new Intl.NumberFormat('en', { style: 'currency', currency: r.cur, maximumFractionDigits: 0 }).format(r.price)].filter(Boolean).join(', ') }));
-  const why = d.ai ? `${t(!d.ai.est ? 'ev_mix_none' : s.house ? 'ev_mix_half' : d.ai.major ? 'ev_mix_major' : 'ev_mix')}${d.ai.est ? ` ${t('ev_ai_said')} ${m(d.ai.est)}.` : ''}`
+  const why = d.ai ? `${t(!d.ai.est ? 'ev_mix_none' : s.house ? 'ev_mix_half' : d.ai.major ? 'ev_mix_major' : s.same ? 'ev_mix_same' : 'ev_mix')}${d.ai.est ? ` ${t('ev_ai_said')} ${m(d.ai.est)}.` : ''}`
     : s.kind === 'after' ? t('ev_after') : s.other ? t('ev_other') : !s.house && !/^(original|limited_edition_print)$/.test(d.art_form || '') ? t('ev_unsure') : s.n < 2 ? t('ev_few') : '';
   return `<p class="ev-lead">${t('ev_lead').replace('{n}', s.n).replace('{what}', what).replace('{when}', evMonth(s.from) + ' – ' + evMonth(s.to, true))}
       ${s.n > 1 ? `${t(s.inside < s.n ? 'ev_most' : 'ev_from_to').replace('{k}', s.inside).replace('{n}', s.n)} <strong>${m(s.most[0])} – ${m(s.most[1])}</strong>${t('ev_stop')}` : ''}</p>
@@ -336,7 +336,10 @@ function priceBasis(rec) {
   const d = rec.data, ev = rec.evidence, sold = ev && ev.sold;
   if (d.ai && d.ai.from) return t('ev_basis_card').replace('{s}', esc(d.ai.from));
   if (d.ai && d.ai.major) return t('ev_basis_major');
-  if (d.ai && sold) return t('ev_basis')[sold.n === 1 ? 0 : 1].replace('{n}', sold.n);
+  if (d.ai && sold) { // the same title, when it has sold, stands in for all the others; the first saved scans hold no count of it
+    const same = sold.same ? sold.sameN || sold.rows.filter(r => r.same).length : 0, n = same || sold.n;
+    return t(same ? 'ev_basis_same' : 'ev_basis')[n === 1 ? 0 : 1].replace('{n}', n);
+  }
   return ev && !gathering.has(rec) && evKind(d) === 'artwork' && !sold && d.est_value_usd != null ? t('ev_basis_ai') : '';
 }
 const keyTitle = s => mkWords(s).some(w => !/^(untitled|sans|titre|\d+)$/.test(w)); // "Untitled, 1971" is nothing to search for

@@ -146,7 +146,7 @@ function likeLots(maker, d) {
   return {
     maker: maker.n, house: !!maker.b, kind, other, n: v.length, from, to, mid: Math.round(quantile(v, .5)),
     most: [v[cut], v[v.length - 1 - cut]].map(Math.round), inside: v.length - 2 * cut, // so many of the n sold between these two
-    same: same.length ? Math.round(quantile(same, .5)) : null, // median of the same title
+    same: same.length ? Math.round(quantile(same, .5)) : null, sameN: same.length, // median of the same title, and how many
     prices: (v.length > 48 ? Array.from({ length: 48 }, (_, i) => quantile(v, i / 47)) : v).map(Math.round),
     rows: pool.slice(0, 6).map(({ l, usd, same }) => ({
       title: l[0], medium: l[1], size: l[3] && l[4] ? `${l[3]} × ${l[4]} cm` : '', cur: l[6], price: l[7], date: l[10], house: houses[l[11]][0], url: houses[l[11]][1] + l[12], usd: Math.round(usd), same: !maker.b && !!same,
